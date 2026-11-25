@@ -68,7 +68,7 @@ class MetricsIT {
     @Test
     @DisplayName("名称、类型与 nestjs 相同，所有样本带 app 标签，默认 JVM 指标在前")
     void namesTypesAndLabels() throws Exception {
-        status("/");
+        status("/api/health");
         MockHttpServletResponse response =
                 mvc.perform(get("/metrics")).andReturn().getResponse();
         String text = response.getContentAsString();
@@ -86,7 +86,7 @@ class MetricsIT {
         }
         Matcher buckets = Pattern.compile(
                         "(?m)^http_request_duration_seconds_bucket\\{le=\"([^\"]+)\",app=\"Metrics App\",method=\"GET\","
-                                + "path=\"/\",status=\"200\"}")
+                                + "path=\"/api/health\",status=\"200\"}")
                 .matcher(text);
         StringBuilder les = new StringBuilder();
         while (buckets.find()) {
@@ -150,8 +150,8 @@ class MetricsIT {
     }
 
     @Test
-    @DisplayName("未配置微信 / 支付宝时跳过探测，未启用 Redis 时不检查 redis")
-    void fullCheckWithoutIntegrations() throws Exception {
+    @DisplayName("未启用 Redis 时完整检查不含 redis")
+    void fullCheckWithoutRedis() throws Exception {
         MockHttpServletResponse response =
                 mvc.perform(get("/api/v1/health")).andReturn().getResponse();
         JsonNode details = JsonMapper.builder()
@@ -160,12 +160,7 @@ class MetricsIT {
                 .path("data")
                 .path("details");
         assertThat(response.getStatus()).isEqualTo(200);
-        assertThat(details.propertyNames())
-                .containsExactly("memory_heap", "disk", "database", "database_pool", "wechat_api", "alipay_api");
-        assertThat(details.path("wechat_api").toString())
-                .isEqualTo("{\"message\":\"WeChat not configured, skipped\",\"status\":\"up\"}");
-        assertThat(details.path("alipay_api").toString())
-                .isEqualTo("{\"message\":\"Alipay not configured, skipped\",\"status\":\"up\"}");
+        assertThat(details.propertyNames()).containsExactly("memory_heap", "disk", "database", "database_pool");
     }
 
     @Test

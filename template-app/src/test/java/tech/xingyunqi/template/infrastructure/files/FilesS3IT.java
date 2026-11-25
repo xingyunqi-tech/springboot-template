@@ -312,10 +312,5 @@ class FilesS3IT {
         public String presignedGetUrl(String key) {
             return delegate.presignedGetUrl(key);
         }
-
-        @Override
-        public String presignedPutUrl(String key, long contentLength) {
-            return delegate.presignedPutUrl(key, contentLength);
-        }
     }
 }

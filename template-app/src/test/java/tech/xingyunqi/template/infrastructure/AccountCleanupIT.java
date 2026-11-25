@@ -35,7 +35,6 @@ import tech.xingyunqi.template.auth.AuthApi;
 import tech.xingyunqi.template.common.core.exception.HttpStatusException;
 import tech.xingyunqi.template.common.mybatis.WriteTransactions;
 import tech.xingyunqi.template.core.users.UsersService;
-import tech.xingyunqi.template.infrastructure.accountcleanup.AccountCleanupCompensationTask;
 import tech.xingyunqi.template.infrastructure.accountcleanup.AccountCleanupException;
 import tech.xingyunqi.template.infrastructure.accountcleanup.AccountCleanupProducer;
 import tech.xingyunqi.template.infrastructure.accountcleanup.AccountCleanupRunner;
@@ -96,9 +95,6 @@ class AccountCleanupIT {
 
     @Autowired
     AccountCleanupRunner runner;
-
-    @Autowired
-    AccountCleanupCompensationTask compensation;
 
     @Autowired
     CleanupTasks cleanupTasks;
@@ -197,7 +193,7 @@ class AccountCleanupIT {
     }
 
     @Test
-    @DisplayName("并发投递同一用户时只留下一个未结束的任务，且不触发入队失败告警")
+    @DisplayName("并发投递同一用户时只留下一个未结束的任务")
     void concurrentEnqueueKeepsOnePendingJob() throws Exception {
         int userId = newUser();
         producer.enqueueCleanup(userId);
@@ -228,39 +224,6 @@ class AccountCleanupIT {
                         AccountCleanupProducer.jobId(userId).toString()))
                 .isEqualTo(1);
         assertThat(job(userId).getState()).isEqualTo(StateName.ENQUEUED);
-        assertThat(jdbc.queryForObject(
-                        "select count(*) from admin_alert where \"dedupKey\" = ?",
-                        Integer.class,
-                        "accountCleanupFailed:" + userId))
-                .isZero();
-    }
-
-    @Test
-    @DisplayName("重投递：未注销 422、不存在 404、无 user:delete 权限 403、非法 id 400、已注销则入队")
-    void retrigger() throws Exception {
-        String admin = adminToken();
-        int active = newUser();
-        AuthApi.Response notDeleted = api.call("POST", "/api/v1/admin/users/" + active + "/cleanup", null, admin);
-        assertThat(notDeleted.status()).isEqualTo(422);
-        assertThat(notDeleted.body().toString())
-                .isEqualTo(
-                        "{\"code\":422,\"message\":\"Validation failed\",\"data\":{\"user\":\"User has not been deleted\"}}");
-
-        AuthApi.Response missing = api.call("POST", "/api/v1/admin/users/999999/cleanup", null, admin);
-        assertThat(missing.body().toString()).isEqualTo("{\"code\":404,\"message\":\"User not found\",\"data\":null}");
-        assertThat(api.call("POST", "/api/v1/admin/users/abc/cleanup", null, admin)
-                        .status())
-                .isEqualTo(400);
-
-        String john = api.loginData(AuthApi.JOHN).path("token").asString();
-        assertThat(api.call("POST", "/api/v1/admin/users/1/cleanup", null, john).status())
-                .isEqualTo(403);
-
-        int deleted = newUser();
-        jdbc.update("update \"user\" set \"deletedAt\" = now() where id = ?", deleted);
-        AuthApi.Response ok = api.call("POST", "/api/v1/admin/users/" + deleted + "/cleanup", null, admin);
-        assertThat(ok.body().toString()).isEqualTo("{\"code\":200,\"message\":\"success\"}");
-        assertThat(job(deleted).getState()).isEqualTo(StateName.ENQUEUED);
     }
 
     @Test
@@ -277,8 +240,7 @@ class AccountCleanupIT {
 
         runner.run(userId);
 
-        assertThat(runner.cleanerNames())
-                .containsExactly("probe", "favorites", "feedbacks", "notifications", "addresses", "users", "files");
+        assertThat(runner.cleanerNames()).containsExactly("probe", "users", "files");
         assertThat(PROBED).contains(userId);
         assertThat(jdbc.queryForMap(
                         "select \"photoId\" is null as detached, \"updatedAt\" > now() - interval '1 hour' as touched"
@@ -310,27 +272,7 @@ class AccountCleanupIT {
     }
 
     @Test
-    @DisplayName("补偿任务只重新入队注销超过 30 分钟且未完成清理的用户，已排队的不重复入队")
-    void compensationEnqueuesUsersPastGrace() {
-        int old = newUser();
-        int recent = newUser();
-        int done = newUser();
-        jdbc.update("update \"user\" set \"deletedAt\" = now() - interval '31 minutes' where id in (?, ?)", old, done);
-        jdbc.update("update \"user\" set \"deletedAt\" = now() - interval '10 minutes' where id = ?", recent);
-        jdbc.update("insert into account_cleanup (\"userId\", \"completedAt\") values (?, now())", done);
-
-        compensation.run();
-
-        assertThat(hasJob(old)).isTrue();
-        assertThat(hasJob(recent)).isFalse();
-        assertThat(hasJob(done)).isFalse();
-        Job first = job(old);
-        compensation.run();
-        assertThat(job(old).getVersion()).isEqualTo(first.getVersion());
-    }
-
-    @Test
-    @DisplayName("定时清理：物理删除软删除超过 7 天的会话，软删除已读超过 30 天的通知，重复执行无影响")
+    @DisplayName("定时清理：物理删除软删除超过 7 天的会话，重复执行无影响")
     void cleanupConditions() {
         int userId = newUser();
         String tag = UUID.randomUUID().toString();
@@ -344,27 +286,12 @@ class AccountCleanupIT {
                 userId,
                 tag,
                 userId);
-        jdbc.update(
-                "insert into notification (\"userId\", type, category, title, content, \"isRead\", \"readAt\") values"
-                        + " (?, 'INFO', 'SYSTEM', 'old', 'c', true, now() - interval '31 days'),"
-                        + " (?, 'INFO', 'SYSTEM', 'recent', 'c', true, now() - interval '29 days'),"
-                        + " (?, 'INFO', 'SYSTEM', 'unread', 'c', false, null)",
-                userId,
-                userId,
-                userId);
 
         cleanupTasks.cleanupOldSessions();
-        cleanupTasks.cleanupReadNotifications();
 
         assertThat(jdbc.queryForList(
                         "select hash from session where \"userId\" = ? order by hash", String.class, userId))
                 .containsExactly(tag + "-active", tag + "-recent");
-        assertThat(jdbc.queryForList(
-                        "select title from notification where \"userId\" = ? and \"deletedAt\" is not null",
-                        String.class,
-                        userId))
-                .containsExactly("old");
         assertThat(cleanupTasks.cleanupOldSessions()).isZero();
-        assertThat(cleanupTasks.cleanupReadNotifications()).isZero();
     }
 }

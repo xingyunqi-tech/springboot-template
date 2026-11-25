@@ -24,7 +24,4 @@ public interface FileStorage {
 
     /** 3600 秒的预签名 GET URL。 */
     String presignedGetUrl(String key);
-
-    /** 3600 秒的预签名 PUT URL，签入 {@code Content-Length}。 */
-    String presignedPutUrl(String key, long contentLength);
 }

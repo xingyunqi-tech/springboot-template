@@ -116,7 +116,6 @@ public class PhoneAuthService {
                 Patch.absent());
         UsersService.Created created = users.create(input);
         LOG.info("User registered successfully via phone: {}", created.user().id());
-        auth.initializeNotificationSettings(created.user().id());
         return auth.login(created.user(), created.relations(), client);
     }
 

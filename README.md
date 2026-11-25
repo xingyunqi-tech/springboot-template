@@ -142,4 +142,4 @@ docker/、deploy/、scripts/   compose 文件与 HealthProbe、manage.sh、脚�
 
 ## 许可证
 
-[MIT](LICENSE)；参考 RuoYi-Vue-Plus 的说明见 [NOTICE](NOTICE)。
+[MIT](LICENSE)。

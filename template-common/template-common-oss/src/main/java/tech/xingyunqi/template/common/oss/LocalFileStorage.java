@@ -53,9 +53,4 @@ public final class LocalFileStorage implements FileStorage {
     public String presignedGetUrl(String key) {
         throw new UnsupportedOperationException("local driver has no signed URLs");
     }
-
-    @Override
-    public String presignedPutUrl(String key, long contentLength) {
-        throw new UnsupportedOperationException("local driver has no signed URLs");
-    }
 }

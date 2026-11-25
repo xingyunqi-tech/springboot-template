@@ -8,29 +8,24 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.LongSupplier;
-import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
-import tech.xingyunqi.template.common.core.alert.AlertLevel;
-import tech.xingyunqi.template.common.core.alert.AlertReporter;
 import tech.xingyunqi.template.common.observability.metrics.AppMetrics;
 
 /**
  * GCRA 限流存储（nestjs {@code RedisThrottlerStorage}）：Redis Lua 原子判定，单条命令超时 500ms；Redis 未启用或出错时改用进程内计数， 每次回落累加
- * {@code throttler_storage_fallback_total}，首次降级记 error 日志并告警，恢复时记 info 日志。
+ * {@code throttler_storage_fallback_total}，首次降级记 error 日志，恢复时记 info 日志。
  */
 public final class RateLimiter implements DisposableBean {
 
     public static final Duration COMMAND_TIMEOUT = Duration.ofMillis(500);
     public static final String THROTTLER_NAME = "default";
-    public static final String FALLBACK_ALERT_KEY = "throttler-storage-fallback";
 
     /** 脚本主体：使用变量 {@code now}，{@code ARGV[1]} 为 period、{@code ARGV[2]} 为 interval（微秒）。 */
     public static final String SCRIPT_BODY = """
@@ -63,30 +58,23 @@ public final class RateLimiter implements DisposableBean {
     private final @Nullable StringRedisTemplate redis;
     private final @Nullable AutoCloseable connection;
     private final AppMetrics metrics;
-    private final Supplier<@Nullable AlertReporter> alerts;
     private final LongSupplier nowMicros;
     private final MemoryGcra memory = new MemoryGcra();
     private final AtomicBoolean degraded = new AtomicBoolean();
 
     public RateLimiter(
-            @Nullable StringRedisTemplate redis,
-            @Nullable AutoCloseable connection,
-            AppMetrics metrics,
-            Supplier<@Nullable AlertReporter> alerts,
-            Clock clock) {
-        this(redis, connection, metrics, alerts, () -> micros(clock.instant()));
+            @Nullable StringRedisTemplate redis, @Nullable AutoCloseable connection, AppMetrics metrics, Clock clock) {
+        this(redis, connection, metrics, () -> micros(clock.instant()));
     }
 
     RateLimiter(
             @Nullable StringRedisTemplate redis,
             @Nullable AutoCloseable connection,
             AppMetrics metrics,
-            Supplier<@Nullable AlertReporter> alerts,
             LongSupplier nowMicros) {
         this.redis = redis;
         this.connection = connection;
         this.metrics = metrics;
-        this.alerts = alerts;
         this.nowMicros = nowMicros;
     }
 
@@ -145,23 +133,6 @@ public final class RateLimiter implements DisposableBean {
                 ? error.getMessage()
                 : error.getClass().getSimpleName();
         LOG.error("Redis throttler storage unavailable, falling back to in-memory storage: {}", reason);
-        AlertReporter reporter = alerts.get();
-        if (reporter != null) {
-            Thread.ofVirtual().name("throttler-alert").start(() -> raiseAlert(reporter, reason));
-        }
-    }
-
-    private static void raiseAlert(AlertReporter reporter, String reason) {
-        try {
-            reporter.raise(
-                    "throttler",
-                    AlertLevel.CRITICAL,
-                    "限流存储 Redis 不可用，已降级为单实例内存计数：" + reason,
-                    Map.of("reason", reason),
-                    FALLBACK_ALERT_KEY);
-        } catch (RuntimeException e) {
-            LOG.error("Failed to raise throttler fallback alert", e);
-        }
     }
 
     private void markRecovered() {

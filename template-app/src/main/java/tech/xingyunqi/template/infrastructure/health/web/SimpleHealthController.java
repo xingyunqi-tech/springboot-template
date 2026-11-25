@@ -1,5 +1,6 @@
-package tech.xingyunqi.template.modules.home.web;
+package tech.xingyunqi.template.infrastructure.health.web;
 
+import java.io.IOException;
 import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryUsage;
 import java.math.BigDecimal;
@@ -11,31 +12,22 @@ import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.RestController;
 import tech.xingyunqi.template.common.json.JsCompatibleModule;
-import tech.xingyunqi.template.common.web.config.AppProperties;
 import tech.xingyunqi.template.common.web.route.PublicEndpoint;
 import tech.xingyunqi.template.contract.api.HomeApi;
-import tech.xingyunqi.template.contract.model.GetAppInfo200Response;
 import tech.xingyunqi.template.contract.model.SimpleHealthCheck200Response;
 import tech.xingyunqi.template.contract.model.SimpleHealthCheck200ResponseMemory;
 
 @RestController
 @PublicEndpoint
-public class HomeController implements HomeApi {
+public class SimpleHealthController implements HomeApi {
 
     private static final long MB = 1024 * 1024;
     private static final Pattern VM_RSS = Pattern.compile("VmRSS:\\s+(\\d+) kB");
 
-    private final AppProperties properties;
     private final Clock clock;
 
-    public HomeController(AppProperties properties, Clock clock) {
-        this.properties = properties;
+    public SimpleHealthController(Clock clock) {
         this.clock = clock;
-    }
-
-    @Override
-    public GetAppInfo200Response getAppInfo(@Nullable Object acceptLanguage) {
-        return new GetAppInfo200Response(properties.name());
     }
 
     @Override
@@ -65,7 +57,7 @@ public class HomeController implements HomeApi {
         try {
             Matcher matcher = VM_RSS.matcher(Files.readString(status));
             return matcher.find() ? Long.parseLong(matcher.group(1)) * 1024 : null;
-        } catch (java.io.IOException e) {
+        } catch (IOException e) {
             return null;
         }
     }

@@ -6,13 +6,11 @@ export
 
 MVNW := ./mvnw
 DEV_RUN := $(MVNW) -pl template-app -am -DskipTests compile spring-boot:run
-NESTJS_PORT ?= 3021
 COMPOSE_ENV := $(if $(wildcard .env),--env-file .env)
 APP_URL ?= http://localhost:$(or $(APP_PORT),3000)
 MAILPIT_URL ?= http://localhost:$(or $(MAIL_CLIENT_PORT),8025)
 IMAGE ?= springboot-template:local
 E2E_COMPOSE := docker compose -f docker/docker-compose.base.yaml -f docker/docker-compose.postgres.yaml -f docker/docker-compose.redis.yaml -f docker/docker-compose.ci.yaml
-PARITY_TARGETS ?= java=http://localhost:3000,nestjs=http://localhost:$(NESTJS_PORT)
 
 # renovate: datasource=pypi depName=typos
 TYPOS_VERSION := 1.52.2
@@ -61,7 +59,7 @@ it: ## 单元 + 集成测试（Testcontainers，需要 Docker）+ 聚合覆盖�
 	$(MVNW) verify
 
 .PHONY: test-contract
-test-contract: ## 契约测试：/docs-json、handler 覆盖、校验执行器 4516 条 oracle 用例、共享产物（UPDATE_CONTRACT_DOC=1 重新生成 docs/contract.md）
+test-contract: ## 契约测试：/docs-json、handler 覆盖、校验执行器 4516 条 oracle 用例（UPDATE_CONTRACT_DOC=1 重新生成 docs/contract.md）
 	$(MVNW) verify -Dgroups=contract -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false
 
 .PHONY: test-e2e
@@ -77,10 +75,6 @@ e2e-up: ## 构建镜像，以 ci 组合（base + postgres + redis + ci）依次�
 e2e-down: ## 停止 ci 组合并删除卷
 	$(E2E_COMPOSE) down -v --remove-orphans
 
-.PHONY: test-parity
-test-parity: ## parity 测试（PARITY_TARGETS，默认 java=3000、nestjs=NESTJS_PORT；本服务须与 nestjs 同 APP_NAME 启动，并设 THROTTLE_ENABLED=true、TRUST_PROXY=1）
-	$(MVNW) -Pparity -pl tests/parity -am verify -DPARITY_TARGETS=$(PARITY_TARGETS)
-
 .PHONY: module
 module: ## 按 OpenAPI 标签生成模块骨架（NAME=orders TAG=Orders）：写入 scope.yaml，生成 controller 桩（501）、service、repository
 	@test -n "$(NAME)" && test -n "$(TAG)" || { echo "usage: make module NAME=orders TAG=Orders" >&2; exit 2; }
@@ -95,22 +89,6 @@ infra: ## 启动本地 Postgres / Redis / Mailpit（docker compose）
 .PHONY: docker-build
 docker-build: ## 构建生产镜像（IMAGE，默认 springboot-template:local）
 	docker build -t $(IMAGE) .
-
-.PHONY: openapi-sync
-openapi-sync: ## 在 nestjs 固定提交上重新导出共享产物（需要 Docker 与 uv）
-	scripts/openapi-sync.sh
-
-.PHONY: openapi-copy
-openapi-copy: ## 从同级 fastapi-temp 的已提交版本复制共享产物与脚本（FASTAPI_DIR、FASTAPI_REF，默认 HEAD）
-	scripts/openapi-copy.sh
-
-.PHONY: nestjs-up
-nestjs-up: ## 启动 nestjs 参照服务（openapi/SOURCE 的提交，端口 NESTJS_PORT，默认 3021，THROTTLE_ENABLED=true、TRUST_PROXY=1），供 parity 使用
-	scripts/nestjs-ref.sh up
-
-.PHONY: nestjs-down
-nestjs-down: ## 停止并清理 nestjs 参照服务
-	scripts/nestjs-ref.sh down
 
 .PHONY: lint
 lint: ## spotless:check、enforcer、Checkstyle、typos
@@ -167,7 +145,7 @@ e2e: ## e2e-up → test-e2e → e2e-down
 	$(MAKE) e2e-down
 
 .PHONY: ci
-ci: lint hadolint workflow-lint type-check test-ci migrations test-contract security build image-scan e2e ## 本地运行 check.yml 中除 parity 外的全部 job
+ci: lint hadolint workflow-lint type-check test-ci migrations test-contract security build image-scan e2e ## 本地运行 check.yml 中的全部 job
 
 .PHONY: clean
 clean: ## 清理构建产物

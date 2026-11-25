@@ -3,7 +3,6 @@ package tech.xingyunqi.template.infrastructure;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -13,7 +12,6 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.DynamicPropertyRegistrar;
 import org.springframework.test.web.servlet.MockMvc;
@@ -64,16 +62,13 @@ class ThrottleFallbackIT {
     @Autowired
     AppMetrics metrics;
 
-    @Autowired
-    JdbcTemplate jdbc;
-
     @AfterAll
     static void stopRedis() {
         REDIS.stop();
     }
 
     MockHttpServletResponse get(String remoteAddr, String forwardedFor) throws Exception {
-        return mvc.perform(MockMvcRequestBuilders.get("/")
+        return mvc.perform(MockMvcRequestBuilders.get("/api/health")
                         .header("X-Forwarded-For", forwardedFor)
                         .with(request -> {
                             request.setRemoteAddr(remoteAddr);
@@ -92,14 +87,8 @@ class ThrottleFallbackIT {
         }
     }
 
-    List<Map<String, Object>> alerts() {
-        return jdbc.queryForList(
-                "select type, level::text as level from admin_alert where \"dedupKey\" = ?",
-                RateLimiter.FALLBACK_ALERT_KEY);
-    }
-
     @Test
-    @DisplayName("Redis 超时时改用进程内计数并累加回落计数，首次降级告警一次；恢复后重新使用 Redis")
+    @DisplayName("Redis 超时时改用进程内计数并累加回落计数；恢复后重新使用 Redis")
     void fallsBackToMemoryAndRecovers() throws Exception {
         double before = metrics.value("throttler_storage_fallback_total");
         assertThat(get("198.51.100.10", "203.0.113.1").getStatus()).isEqualTo(200);
@@ -118,17 +107,11 @@ class ThrottleFallbackIT {
         assertThat(statuses).containsExactly(200, 200, 429);
         assertThat(limiter.degraded()).isTrue();
         assertThat(metrics.value("throttler_storage_fallback_total")).isEqualTo(before + 3);
-        long deadline = System.currentTimeMillis() + 10_000;
-        while (alerts().isEmpty() && System.currentTimeMillis() < deadline) {
-            Thread.sleep(50);
-        }
-        assertThat(alerts()).containsExactly(Map.of("type", "throttler", "level", "CRITICAL"));
 
         MockHttpServletResponse recovered = get("198.51.100.30", "203.0.113.4");
         assertThat(recovered.getStatus()).isEqualTo(200);
         assertThat(recovered.getHeader("X-RateLimit-Remaining")).isEqualTo("1");
         assertThat(limiter.degraded()).isFalse();
         assertThat(metrics.value("throttler_storage_fallback_total")).isEqualTo(before + 3);
-        assertThat(alerts()).hasSize(1);
     }
 }

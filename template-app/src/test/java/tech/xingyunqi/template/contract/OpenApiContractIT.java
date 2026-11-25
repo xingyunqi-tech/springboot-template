@@ -44,19 +44,6 @@ class OpenApiContractIT {
     static final Path CONTRACT_DOC = ROOT.resolve("docs/contract.md");
     static final String MANUAL_HEADING = "## 与 nestjs 的行为差异";
     static final List<String> HTTP_METHODS = List.of("get", "post", "put", "patch", "delete");
-    static final List<String> SHARED_ARTIFACTS = List.of(
-            "openapi/SOURCE",
-            "openapi/nestjs-baseline.json",
-            "openapi/validation.json",
-            "openapi/nest_handlers.json",
-            "db/nestjs-schema.sql",
-            "tests/contract/fixtures/validation-cases.json",
-            "scripts/openapi-sync.sh",
-            "scripts/schema_snapshot.py",
-            "scripts/gen_validation_cases.py",
-            "scripts/gen_nest_handlers.py",
-            "scripts/nestjs/validation-cases.ts",
-            "scripts/nestjs/nestjs.compose.yaml");
 
     static final JsonMapper JSON = JsonMapper.builder().build();
     static final JsonNode BASELINE = read("openapi/nestjs-baseline.json");
@@ -344,42 +331,6 @@ class OpenApiContractIT {
     }
 
     @Test
-    @DisplayName("openapi/SOURCE 记录固定提交与导出环境")
-    void sourceRecordsPinnedCommit() throws IOException {
-        Map<String, String> source = new LinkedHashMap<>();
-        for (String line : Files.readAllLines(ROOT.resolve("openapi/SOURCE"))) {
-            String[] kv = line.split("=", 2);
-            if (kv.length == 2) {
-                source.put(kv[0], kv[1]);
-            }
-        }
-        assertThat(source).containsOnlyKeys("repository", "branch", "commit", "validation_script", "environment");
-        assertThat(source.get("commit")).matches("[0-9a-f]{40}");
-        assertThat(source.get("validation_script")).matches("[0-9a-f]{40}");
-        assertThat(source.get("environment")).isEqualTo("NODE_ENV=development FILE_DRIVER=local");
-    }
-
-    @Test
-    @DisplayName("共享产物与同级 fastapi-temp 已提交版本逐字节相同")
-    void sharedArtifactsMatchFastapi() throws Exception {
-        Path fastapi = Path.of(System.getProperty(
-                "fastapi.dir", ROOT.resolve("../fastapi-temp").toString()));
-        String ref = System.getProperty("fastapi.ref", "HEAD");
-        org.junit.jupiter.api.Assumptions.assumeTrue(Files.isDirectory(fastapi.resolve(".git")), "同级 fastapi-temp 不存在");
-        List<String> different = new ArrayList<>();
-        for (String artifact : SHARED_ARTIFACTS) {
-            Process git = new ProcessBuilder("git", "-C", fastapi.toString(), "show", ref + ":" + artifact)
-                    .redirectError(ProcessBuilder.Redirect.DISCARD)
-                    .start();
-            byte[] theirs = git.getInputStream().readAllBytes();
-            if (git.waitFor() != 0 || !java.util.Arrays.equals(theirs, Files.readAllBytes(ROOT.resolve(artifact)))) {
-                different.add(artifact);
-            }
-        }
-        assertThat(different).isEmpty();
-    }
-
-    @Test
     @DisplayName("docs/contract.md 与当前实现一致")
     void contractDocIsUpToDate() throws IOException {
         String rendered = renderContractDoc();
@@ -425,9 +376,6 @@ class OpenApiContractIT {
                                 .map(operation -> "`" + operation.method().toUpperCase(Locale.ROOT) + " "
                                         + operation.path() + "`（" + operation.operationId() + "）")
                                 .collect(java.util.stream.Collectors.joining("、")),
-                "- `FILE_DRIVER=s3-presigned` 时 `POST /api/v1/files/upload`（uploadFile）由手写 controller 实现，"
-                        + "请求体为 `application/json` 的 `FileUploadDto`，响应 `{file, uploadSignedUrl}`；"
-                        + "local / s3 驱动为基线中的 multipart 接口",
                 "- 生成代码的输入经 `openapi/codegen-overlay.yaml` 修正：" + new TreeSet<>(overlayEntries()));
     }
 

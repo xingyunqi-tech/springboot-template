@@ -34,7 +34,6 @@ import tech.xingyunqi.template.core.users.domain.User;
 import tech.xingyunqi.template.core.users.domain.UserInput;
 import tech.xingyunqi.template.integrations.mail.MailMessage;
 import tech.xingyunqi.template.integrations.mail.Mailer;
-import tech.xingyunqi.template.modules.notifications.NotificationsService;
 import tools.jackson.databind.node.ObjectNode;
 
 /** 邮箱登录 / 注册、邮箱确认、找回密码、令牌刷新、个人资料、改密、注销与会话管理。 */
@@ -61,7 +60,6 @@ public class AuthService {
     private final Mailer mailer;
     private final SmsCodeVerifier sms;
     private final WriteTransactions transactions;
-    private final NotificationsService notifications;
 
     public AuthService(
             AuthProperties properties,
@@ -71,8 +69,7 @@ public class AuthService {
             SessionService sessions,
             Mailer mailer,
             SmsCodeVerifier sms,
-            WriteTransactions transactions,
-            NotificationsService notifications) {
+            WriteTransactions transactions) {
         this.properties = properties;
         this.jwt = jwt;
         this.clock = clock;
@@ -81,7 +78,6 @@ public class AuthService {
         this.mailer = mailer;
         this.sms = sms;
         this.transactions = transactions;
-        this.notifications = notifications;
     }
 
     public Login loginWithEmail(String email, String password, Client client) {
@@ -109,21 +105,11 @@ public class AuthService {
         UserInput input = data.withRole(Patch.of(new UserInput.Ref(RoleIds.USER)))
                 .withStatus(Patch.of(new UserInput.Ref(StatusIds.INACTIVE)));
         User user = users.create(input).user();
-        initializeNotificationSettings(user.id());
         Map<String, Object> claims = Map.of("confirmEmailUserId", user.id());
         String hash = jwt.sign(claims, properties.confirmEmailSecret(), properties.confirmEmailExpires());
         String to = data.email().value();
         if (to != null) {
             sendAfterCommit(new MailMessage("activation", to, Map.of("hash", hash)));
-        }
-    }
-
-    /** 初始化默认通知设置；失败只记日志，不影响注册。 */
-    void initializeNotificationSettings(int userId) {
-        try {
-            notifications.initializeDefaultSettings(userId);
-        } catch (RuntimeException e) {
-            LOG.warn("Failed to initialize notification settings for user {}", userId, e);
         }
     }
 

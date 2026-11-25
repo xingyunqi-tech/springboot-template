@@ -5,8 +5,7 @@ import java.util.Arrays;
 /** {@code FILE_DRIVER}。 */
 public enum FileDriver {
     LOCAL("local"),
-    S3("s3"),
-    S3_PRESIGNED("s3-presigned");
+    S3("s3");
 
     private final String value;
 
@@ -26,7 +25,7 @@ public enum FileDriver {
         return Arrays.stream(values())
                 .filter(driver -> driver.value.equals(value))
                 .findFirst()
-                .orElseThrow(() -> new IllegalStateException(
-                        "FILE_DRIVER must be one of local, s3, s3-presigned; got \"" + value + "\""));
+                .orElseThrow(
+                        () -> new IllegalStateException("FILE_DRIVER must be one of local, s3; got \"" + value + "\""));
     }
 }

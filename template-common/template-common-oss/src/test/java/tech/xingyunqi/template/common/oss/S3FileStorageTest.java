@@ -35,14 +35,11 @@ class S3FileStorageTest {
     }
 
     @Test
-    @DisplayName("GET / PUT 预签名有效期 3600 秒，PUT 签入 content-length")
+    @DisplayName("GET 预签名有效期 3600 秒")
     void signedUrls() {
-        try (S3FileStorage storage =
-                new S3FileStorage(FileDriver.S3_PRESIGNED, properties("http://minio:9000", null))) {
+        try (S3FileStorage storage = new S3FileStorage(FileDriver.S3, properties("http://minio:9000", null))) {
             assertThat(storage.presignedGetUrl("a.png"))
                     .contains("X-Amz-Expires=3600", "X-Amz-Algorithm=AWS4-HMAC-SHA256");
-            assertThat(storage.presignedPutUrl("a.png", 11))
-                    .contains("X-Amz-Expires=3600", "X-Amz-SignedHeaders=content-length%3Bhost");
         }
     }
 

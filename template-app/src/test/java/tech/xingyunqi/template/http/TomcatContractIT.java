@@ -47,7 +47,8 @@ class TomcatContractIT {
     @Test
     @DisplayName("Tomcat 下 Content-Type 与 Express 逐字一致")
     void contentTypeMatchesExpress() throws Exception {
-        assertThat(send("GET", "/").headers().firstValue("Content-Type")).hasValue("application/json; charset=utf-8");
+        assertThat(send("GET", "/api/health").headers().firstValue("Content-Type"))
+                .hasValue("application/json; charset=utf-8");
     }
 
     @ParameterizedTest

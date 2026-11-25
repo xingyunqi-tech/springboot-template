@@ -62,7 +62,7 @@ public final class S3FileStorage implements FileStorage, AutoCloseable {
 
     static String required(@Nullable String value, String name) {
         if (value == null || value.isEmpty()) {
-            throw new IllegalStateException(name + " must be set when FILE_DRIVER is s3 or s3-presigned");
+            throw new IllegalStateException(name + " must be set when FILE_DRIVER is s3");
         }
         return value;
     }
@@ -114,19 +114,6 @@ public final class S3FileStorage implements FileStorage, AutoCloseable {
                         .getObjectRequest(GetObjectRequest.builder()
                                 .bucket(bucket)
                                 .key(key)
-                                .build()))
-                .url()
-                .toString();
-    }
-
-    @Override
-    public String presignedPutUrl(String key, long contentLength) {
-        return presigner
-                .presignPutObject(request -> request.signatureDuration(SIGNED_URL_TTL)
-                        .putObjectRequest(PutObjectRequest.builder()
-                                .bucket(bucket)
-                                .key(key)
-                                .contentLength(contentLength)
                                 .build()))
                 .url()
                 .toString();

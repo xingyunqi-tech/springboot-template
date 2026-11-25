@@ -5,9 +5,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.ArrayList;
 import java.util.HexFormat;
-import java.util.List;
 import java.util.Locale;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -19,7 +17,6 @@ import tools.jackson.databind.json.JsonMapper;
 public final class Seeder {
 
     static final String DEFAULT_PASSWORD = "Secret00";
-    private static final int REGION_BATCH = 500;
 
     private final JdbcTemplate jdbc;
     private final PasswordHasher passwords;
@@ -91,39 +88,7 @@ public final class Seeder {
                     row.path("roleId").asInt(),
                     row.path("permissionId").asString());
         }
-        Integer regions = jdbc.queryForObject("select count(*) from region", Integer.class);
-        if (regions == null || regions == 0) {
-            seedRegions();
-        }
         seedUsers(hashed);
-        for (JsonNode row : data.path("config")) {
-            jdbc.update(
-                    "insert into config (key, value, \"isPublic\") values (?, ?::jsonb, ?) on conflict do nothing",
-                    row.path("key").asString(),
-                    mapper.writeValueAsString(row.path("value")),
-                    row.path("isPublic").asBoolean());
-        }
-    }
-
-    private void seedRegions() {
-        List<Object[]> rows = new ArrayList<>();
-        int sort = 0;
-        for (JsonNode province : load("seed/region-data.json")) {
-            String provinceCode = code(province);
-            rows.add(new Object[] {provinceCode, province.path("name").asString(), 1, null, sort++});
-            for (JsonNode city : province.path("children")) {
-                String cityCode = code(city);
-                rows.add(new Object[] {cityCode, city.path("name").asString(), 2, provinceCode, sort++});
-                for (JsonNode district : city.path("children")) {
-                    rows.add(new Object[] {code(district), district.path("name").asString(), 3, cityCode, sort++});
-                }
-            }
-        }
-        for (int start = 0; start < rows.size(); start += REGION_BATCH) {
-            jdbc.batchUpdate(
-                    "insert into region (code, name, level, \"parentCode\", sort) values (?, ?, ?, ?, ?)",
-                    rows.subList(start, Math.min(start + REGION_BATCH, rows.size())));
-        }
     }
 
     private void seedUsers(HashedPasswords hashed) {
@@ -157,11 +122,6 @@ public final class Seeder {
                 email,
                 passwordHash,
                 roleId);
-    }
-
-    private static String code(JsonNode node) {
-        String code = node.path("code").asString();
-        return code.length() >= 12 ? code : code + "0".repeat(12 - code.length());
     }
 
     private JsonNode load(String resource) {

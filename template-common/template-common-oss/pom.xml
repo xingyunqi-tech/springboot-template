@@ -10,7 +10,7 @@
     </parent>
 
     <artifactId>template-common-oss</artifactId>
-    <description>文件存储驱动 local / s3 / s3-presigned</description>
+    <description>文件存储驱动 local / s3</description>
 
     <dependencies>
         <dependency>

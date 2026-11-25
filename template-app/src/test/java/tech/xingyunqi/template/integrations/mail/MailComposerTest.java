@@ -2,8 +2,6 @@ package tech.xingyunqi.template.integrations.mail;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -13,8 +11,6 @@ import tech.xingyunqi.template.common.mail.MailTemplates;
 import tech.xingyunqi.template.common.mail.OutgoingMail;
 import tech.xingyunqi.template.common.web.config.AppProperties;
 import tech.xingyunqi.template.common.web.i18n.I18n;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
 class MailComposerTest {
 
@@ -34,31 +30,29 @@ class MailComposerTest {
         return new MailComposer(new MailTemplates(), I18N, app);
     }
 
-    static JsonNode fixture(String name) throws Exception {
-        Path dir = Path.of("").toAbsolutePath();
-        while (!Files.isDirectory(dir.resolve("tests/fixtures/nestjs_mail"))) {
-            dir = dir.getParent();
-        }
-        return JsonMapper.builder().build().readTree(dir.resolve("tests/fixtures/nestjs_mail/" + name + ".json"));
-    }
-
     @ParameterizedTest
     @CsvSource(
             delimiter = '|',
             value = {
-                "activation|en|http://localhost:3000, https://b.example|",
-                "reset-password|zh|https://app.example.com|1762828800000",
-                "confirm-new-email|zh|https://app.example.com|"
+                "activation|en|http://localhost:3000, https://b.example|"
+                        + "|Confirm email|http://localhost:3000/confirm-email?hash=eyJhbGciOi.pay-load_x",
+                "reset-password|zh|https://app.example.com|1762828800000|重置密码"
+                        + "|https://app.example.com/password-change?hash=eyJhbGciOi.pay-load_x&expires=1762828800000",
+                "confirm-new-email|zh|https://app.example.com||确认电子邮件"
+                        + "|https://app.example.com/confirm-new-email?hash=eyJhbGciOi.pay-load_x"
             })
-    @DisplayName("主题、纯文本与 HTML 和 nestjs 渲染结果逐字节相同")
-    void matchesNestjsRendering(String template, String lang, String frontend, String expires) throws Exception {
+    @DisplayName("主题按语言翻译，链接取首个前端域名，HTML 转义应用名并对链接做 HTML 编码")
+    void rendersSubjectLinkAndHtml(
+            String template, String lang, String frontend, String expires, String subject, String link) {
         Map<String, String> data =
                 expires == null ? Map.of("hash", HASH) : Map.of("hash", HASH, "tokenExpires", expires);
         OutgoingMail mail = composer(frontend).compose(template, "a@b.c", data, lang);
-        JsonNode expected = fixture(template + "." + lang);
-        assertThat(mail.subject()).isEqualTo(expected.get("subject").asString());
-        assertThat(mail.text()).isEqualTo(expected.get("text").asString());
-        assertThat(mail.html()).isEqualTo(expected.get("html").asString());
+        assertThat(mail.subject()).isEqualTo(subject);
+        assertThat(mail.text()).isEqualTo(link + " " + subject);
+        assertThat(mail.html())
+                .contains("<title>" + subject + "</title>")
+                .contains("Tom&#x27;s &lt;App&gt; &amp; Co")
+                .contains("<a href=\"" + link.replace("=", "&#x3D;").replace("&expires", "&amp;expires") + "\"");
     }
 
     @Test

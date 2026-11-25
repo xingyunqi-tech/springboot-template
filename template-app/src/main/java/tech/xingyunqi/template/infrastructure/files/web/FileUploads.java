@@ -115,35 +115,6 @@ class FileUploads {
         }
     }
 
-    /** s3-presigned 驱动：按 {@code FileUploadDto} 校验请求体，签发 PUT URL 并立即写入 file 记录。 */
-    PresignedFileResponse uploadPresigned(HttpServletRequest request, @Nullable JsonNode body) {
-        FilePurpose purpose = guard(request);
-        JsonNode dto = engine.run("FileUploadDto", body, ParamType.BODY);
-        validateQuery(request);
-        String fileName = dto.path("fileName").stringValue("");
-        double fileSize = dto.path("fileSize").asDouble();
-        String mimeType = purpose.mimeType(fileName);
-        if (mimeType == null) {
-            throw FileErrors.typeNotAllowed();
-        }
-        if (fileSize > limits.maxSize(purpose)) {
-            throw FileErrors.tooLarge();
-        }
-        long size = integerColumn(fileSize);
-        String key = randomKey(fileName);
-        String signedUrl = storage.presignedPutUrl(key, size);
-        FileRecord file = files.create(key, purpose, currentUser().id(), mimeType, size);
-        return new PresignedFileResponse(views.of(file), signedUrl);
-    }
-
-    /** {@code file.size} 为 integer 列：非整数或超出 int 范围时抛出（500）。 */
-    static long integerColumn(double fileSize) {
-        if (fileSize != Math.rint(fileSize) || Math.abs(fileSize) > Integer.MAX_VALUE) {
-            throw new IllegalArgumentException("invalid value for integer column file.size: " + fileSize);
-        }
-        return (long) fileSize;
-    }
-
     void validateQuery(HttpServletRequest request) {
         engine.run(QUERY_DTO, QueryString.parse(request.getQueryString()), ParamType.QUERY);
     }

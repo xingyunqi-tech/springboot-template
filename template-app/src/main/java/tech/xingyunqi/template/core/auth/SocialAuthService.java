@@ -117,7 +117,6 @@ public class SocialAuthService {
             try {
                 UsersService.Created created = users.create(baseInput(
                         Patch.of("支付宝用户"), Patch.absent(), "alipay", Patch.absent(), Patch.absent(), Patch.of(openId)));
-                auth.initializeNotificationSettings(created.user().id());
                 LOG.info("New Alipay user created: {}", created.user().id());
                 PhoneAuthService.ensureActive(created.user(), "alipay");
                 return auth.login(created.user(), created.relations(), client);
@@ -221,9 +220,7 @@ public class SocialAuthService {
                     input.wechatUnionId(),
                     input.alipayOpenId());
         }
-        UsersService.Created created = users.create(input);
-        auth.initializeNotificationSettings(created.user().id());
-        return created;
+        return users.create(input);
     }
 
     private static UserInput baseInput(

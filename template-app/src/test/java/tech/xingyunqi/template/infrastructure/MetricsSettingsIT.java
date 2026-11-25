@@ -42,7 +42,7 @@ class MetricsSettingsIT {
     @Test
     @DisplayName("METRICS_ENABLED=false 保留端点，不采集 HTTP 指标、不输出 JVM 默认指标")
     void disabledKeepsEndpoint() throws Exception {
-        mvc.perform(get("/"));
+        mvc.perform(get("/api/health"));
         String text = mvc.perform(get("/prom").header("Authorization", "Bearer " + HealthIT.TOKEN))
                 .andReturn()
                 .getResponse()

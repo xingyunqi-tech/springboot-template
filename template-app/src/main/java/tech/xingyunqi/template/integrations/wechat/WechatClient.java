@@ -214,27 +214,6 @@ public class WechatClient {
         }
     }
 
-    /**
-     * 发送小程序订阅消息，{@code data} 为模板字段 key 到取值的映射。
-     *
-     * @throws ApiException 微信返回非 0 errcode（如 43101 用户未订阅）
-     */
-    public void sendSubscribeMessage(
-            String openId, String templateId, @Nullable String page, Map<String, String> data) {
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("touser", openId);
-        body.put("template_id", templateId);
-        if (page != null) {
-            body.put("page", page);
-        }
-        Map<String, Object> values = new LinkedHashMap<>();
-        data.forEach((key, value) -> values.put(key, Map.of("value", value)));
-        body.put("data", values);
-        body.put("miniprogram_state", properties.miniProgramStateOrDefault());
-        body.put("lang", "zh_CN");
-        callMiniAppApi("/cgi-bin/message/subscribe/send", body, "Send subscribe message");
-    }
-
     private String refreshMiniAppAccessToken(String invalidToken) {
         cache.delete(MINI_APP_ACCESS_TOKEN_CACHE_KEY);
         String token = fetchStableToken(false);

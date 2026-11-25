@@ -2,12 +2,39 @@
 
 本文件由 `template-app` 的 `OpenApiContractIT` 生成（`UPDATE_CONTRACT_DOC=1 make test-contract`），与实际不符时测试失败；「与 nestjs 的行为差异」一节为手写，生成时原样保留。
 
-## 基线中未实现的接口（148 个）
+## 基线中未实现的接口（186 个）
 
 请求这些接口返回 404 信封 `Cannot <METHOD> <path>`。
 
 | 方法 | 路径 | operationId | tag |
 |---|---|---|---|
+| GET | `/api/v1/notifications` | getNotifications | Notifications |
+| GET | `/api/v1/notifications/unread-count` | getUnreadCount | Notifications |
+| GET | `/api/v1/notifications/settings` | getNotificationSettings | Notifications |
+| PUT | `/api/v1/notifications/settings` | updateNotificationSettings | Notifications |
+| GET | `/api/v1/notifications/{id}` | getNotification | Notifications |
+| DELETE | `/api/v1/notifications/{id}` | deleteNotification | Notifications |
+| POST | `/api/v1/notifications/read-all` | markAllNotificationsAsRead | Notifications |
+| POST | `/api/v1/notifications/{id}/read` | markNotificationAsRead | Notifications |
+| GET | `/` | getAppInfo | Home |
+| GET | `/api/v1/addresses` | getAddresses | Addresses |
+| POST | `/api/v1/addresses` | createAddress | Addresses |
+| GET | `/api/v1/addresses/default` | getDefaultAddress | Addresses |
+| GET | `/api/v1/addresses/{id}` | getAddress | Addresses |
+| PUT | `/api/v1/addresses/{id}` | updateAddress | Addresses |
+| DELETE | `/api/v1/addresses/{id}` | deleteAddress | Addresses |
+| PUT | `/api/v1/addresses/{id}/default` | setDefaultAddress | Addresses |
+| GET | `/api/v1/regions/provinces` | getProvinces | Regions |
+| GET | `/api/v1/regions/cities/{provinceCode}` | getCities | Regions |
+| GET | `/api/v1/regions/districts/{cityCode}` | getDistricts | Regions |
+| GET | `/api/v1/regions/code/{code}` | getRegionByCode | Regions |
+| GET | `/api/v1/regions/tree` | getRegionTree | Regions |
+| GET | `/api/v1/regions` | queryRegions | Regions |
+| GET | `/api/v1/favorites` | getFavorites | Favorites |
+| POST | `/api/v1/favorites` | createFavorite | Favorites |
+| POST | `/api/v1/favorites/check` | checkFavorite | Favorites |
+| POST | `/api/v1/favorites/toggle` | toggleFavorite | Favorites |
+| DELETE | `/api/v1/favorites/{id}` | deleteFavorite | Favorites |
 | GET | `/api/v1/practice/sessions` | getPracticeSessions | Practice |
 | POST | `/api/v1/practice/sessions` | createPracticeSession | Practice |
 | GET | `/api/v1/practice/sessions/ongoing` | getOngoingPracticeSessions | Practice |
@@ -86,6 +113,12 @@
 | POST | `/api/v1/admin/paper-rules/{id}/preview` | adminPreviewPaperRule | Admin Paper Rules |
 | GET | `/api/v1/admin/subjects/{id}/daily-sets` | adminGetDailyQuestionSets | Admin Daily Question Sets |
 | POST | `/api/v1/admin/subjects/{id}/daily-sets/{date}/regenerate` | adminRegenerateDailyQuestionSet | Admin Daily Question Sets |
+| GET | `/api/v1/config/{key}` | getConfig | Config |
+| PUT | `/api/v1/config/{key}` | upsertConfig | Config |
+| GET | `/api/v1/config/admin/{key}` | getConfigAsAdmin | Config |
+| GET | `/api/v1/feedbacks` | getFeedbacks | Feedbacks |
+| POST | `/api/v1/feedbacks` | createFeedback | Feedbacks |
+| GET | `/api/v1/feedbacks/{id}` | getFeedback | Feedbacks |
 | GET | `/api/v1/orders` | getOrders | Orders |
 | POST | `/api/v1/orders` | createOrder | Orders |
 | GET | `/api/v1/orders/{id}` | getOrder | Orders |
@@ -142,6 +175,9 @@
 | GET | `/api/v1/admin/question-reports` | adminGetQuestionReports | Admin Question Reports |
 | GET | `/api/v1/admin/question-reports/{id}` | adminGetQuestionReport | Admin Question Reports |
 | PATCH | `/api/v1/admin/question-reports/{id}` | adminUpdateQuestionReport | Admin Question Reports |
+| GET | `/api/v1/me/consents` | getMyConsents | Consents |
+| POST | `/api/v1/me/consents` | agreeConsent | Consents |
+| POST | `/api/v1/admin/users/{id}/cleanup` | adminRetriggerAccountCleanup | Admin Account Cleanup |
 | GET | `/api/v1/ai/conversations` | getAiConversations | AI |
 | POST | `/api/v1/ai/conversations` | createAiConversation | AI |
 | GET | `/api/v1/ai/conversations/{id}/messages` | getAiMessages | AI |
@@ -154,6 +190,8 @@
 | POST | `/api/v1/ai/messages/{id}/report` | reportAiMessage | AI |
 | GET | `/api/v1/ai/quota` | getAiQuota | AI |
 | GET | `/api/v1/admin/ai/usage` | adminGetAiUsage | Admin AI |
+| GET | `/api/v1/app-profile` | getAppProfile | App Profile |
+| PUT | `/api/v1/admin/app-profile` | adminUpdateAppProfile | Admin App Profile |
 | POST | `/api/v1/game/auth/login` | gameLogin | Game Auth |
 | POST | `/api/v1/game/auth/refresh` | gameRefreshToken | Game Auth |
 
@@ -162,8 +200,7 @@
 - `GET /docs`、`GET /docs-json`：文档端点，不在基线中
 - `GET /metrics`（`METRICS_PATH`）：Prometheus 指标端点，nestjs 同样不进文档
 - 不进文档的路由（nestjs `@ApiExcludeEndpoint`，`openapi/scope.yaml` 的 `undocumentedOperations`）：`GET /api/v1/files/private/{id}`（readPrivateFile）、`GET /api/v1/files/{path}`（downloadFile）
-- `FILE_DRIVER=s3-presigned` 时 `POST /api/v1/files/upload`（uploadFile）由手写 controller 实现，请求体为 `application/json` 的 `FileUploadDto`，响应 `{file, uploadSignedUrl}`；local / s3 驱动为基线中的 multipart 接口
-- 生成代码的输入经 `openapi/codegen-overlay.yaml` 修正：[operations.getAppInfo, operations.healthCheck, operations.livenessProbe, operations.readinessProbe, operations.uploadFile]
+- 生成代码的输入经 `openapi/codegen-overlay.yaml` 修正：[operations.healthCheck, operations.livenessProbe, operations.readinessProbe, operations.uploadFile]
 
 ## 与 nestjs 的行为差异
 
@@ -185,7 +222,6 @@
 - `FILE_DRIVER=s3` 时对象的 `Content-Type` 取用途表中的 mime，文件整段接收到临时文件后再 `PutObject`；nestjs（multer-s3 `AUTO_CONTENT_TYPE`）按内容嗅探并边接收边上传。
 - S3 驱动 `GET files/private/:id` 的 302 响应 `Content-Type` 为 Tomcat 写法 `text/plain;charset=utf-8`（或 `text/html;charset=utf-8`），nestjs 为 `text/plain; charset=utf-8`；正文、`Location`、`Vary: Accept` 相同。
 - `FILE_DRIVER` 未设置时取 `local`（与 fastapi-temp 相同）；nestjs 的 `@IsEnum(FileDriver)` 未加 `@IsOptional`，未设置时启动失败。空串与其它非法值两边都启动失败。
-- 健康检查 `wechat_api` / `alipay_api` 的探测跟随重定向（`HttpClient.Redirect.NORMAL`），但不跟随 https → http 的降级重定向、最多 5 次；nestjs 的 `fetch` 两者都跟随、最多 20 次。
 - local 驱动 `GET files/:path` 的参数解码后含 `/` 或 `\` 时一律 404 `File not found`；nestjs 按最后一段查找 PUBLIC 记录，命中后由 send 处理原路径（文件不在根目录时 404 `Not Found`，含 `..` 时 403）。
 
 ## 响应视图映射（schemaMappings）

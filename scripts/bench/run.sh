@@ -1,20 +1,16 @@
 #!/usr/bin/env bash
 # 用法：scripts/bench/run.sh up|bench|report|down
 #
-# 变量：NESTJS_DIR（默认 ../nestjs-template）、VU_LEVELS（默认 "10 50"）、ENDPOINTS、
+# 变量：VU_LEVELS（默认 "10 50"）、ENDPOINTS、
 #       API_CPUS（默认 2）、API_MEM（默认 1g）、WORK_DIR（默认 $TMPDIR/springboot-bench）、OUT_DIR（默认 $WORK_DIR/results）
 
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 BENCH_DIR="$ROOT/scripts/bench"
-NESTJS_DIR="${NESTJS_DIR:-$ROOT/../nestjs-template}"
-NESTJS_COMMIT="$(sed -n 's/^commit=//p' "$ROOT/openapi/SOURCE")"
-NESTJS_IMAGE="${NESTJS_IMAGE:-fastapi-temp/nestjs-ref:${NESTJS_COMMIT:0:12}}"
 SPRING_IMAGE="${SPRING_IMAGE:-springboot-template:bench}"
 K6_IMAGE="${K6_IMAGE:-grafana/k6:2.3.0}"
 SPRING_PROJECT=bench-springboot
-NESTJS_PROJECT=bench-springboot-nestjs
 METRICS_TOKEN=ci_metrics_token_0123456789abcdef
 VU_LEVELS="${VU_LEVELS:-10 50}"
 ENDPOINTS="${ENDPOINTS:-login refresh me users}"
@@ -52,22 +48,6 @@ services:
     cpus: $API_CPUS
     mem_limit: $API_MEM
 YAML
-  cat > "$WORK_DIR/nestjs.override.yaml" <<YAML
-services:
-  api:
-    environment:
-      NODE_ENV: production
-      LOG_LEVEL: info
-      LOG_PRETTY_PRINT: 'false'
-    ports: !override
-      - '127.0.0.1::3000'
-    cpus: $API_CPUS
-    mem_limit: $API_MEM
-YAML
-  git -C "$NESTJS_DIR" show "$NESTJS_COMMIT:env-example-relational" \
-    | sed -e 's/^THROTTLE_ENABLED=.*/THROTTLE_ENABLED=false/' \
-      -e 's/^\([A-Z_]*_SECRET\)=\(secret.*\)/\1=\2_0123456789abcdefghijklmnop/' \
-      > "$WORK_DIR/nestjs.env"
 }
 
 spring_compose() {
@@ -79,12 +59,6 @@ spring_compose() {
     -f "$WORK_DIR/springboot.override.yaml" "$@"
 }
 
-nestjs_compose() {
-  NESTJS_IMAGE="$NESTJS_IMAGE" NESTJS_ENV_FILE="$WORK_DIR/nestjs.env" docker compose -p "$NESTJS_PROJECT" \
-    -f "$ROOT/scripts/nestjs/nestjs.compose.yaml" \
-    -f "$WORK_DIR/nestjs.override.yaml" "$@"
-}
-
 wait_ready() {
   local project="$1"
   for _ in $(seq 1 90); do
@@ -92,7 +66,7 @@ wait_ready() {
       echo "$project: api 未在运行" >&2
       return 1
     fi
-    if docker run --rm --network "${project}_default" --entrypoint wget "$K6_IMAGE" -q -O /dev/null http://api:3000/ 2>/dev/null; then
+    if docker run --rm --network "${project}_default" --entrypoint wget "$K6_IMAGE" -q -O /dev/null http://api:3000/api/v1/health/live 2>/dev/null; then
       return 0
     fi
     sleep 2
@@ -104,16 +78,12 @@ wait_ready() {
 up() {
   write_overrides
   spring_compose up --detach --wait --wait-timeout 300
-  nestjs_compose up --detach --wait postgres redis
-  nestjs_compose up --detach api
   wait_ready "$SPRING_PROJECT"
-  wait_ready "$NESTJS_PROJECT"
 }
 
 down() {
   write_overrides
   spring_compose down --volumes --remove-orphans
-  nestjs_compose down --volumes --remove-orphans
 }
 
 # 循环执行 docker stats，每行：CPU%、内存 MiB
@@ -140,18 +110,15 @@ sample_jvm() {
 }
 
 run_k6() {
-  local backend="$1" endpoint="$2" vus="$3"
-  local project="$SPRING_PROJECT"
-  [[ "$backend" == nestjs ]] && project="$NESTJS_PROJECT"
+  local endpoint="$1" vus="$2"
+  local backend=springboot project="$SPRING_PROJECT"
   local prefix="$OUT_DIR/$backend-$endpoint-$vus"
   : > "$prefix.stats"
   : > "$prefix.jvm"
   sample_stats "$project" "$prefix.stats" &
   local samplers=($!)
-  if [[ "$backend" == springboot ]]; then
-    sample_jvm "http://$(spring_compose port api 3000)" "$prefix.jvm" &
-    samplers+=($!)
-  fi
+  sample_jvm "http://$(spring_compose port api 3000)" "$prefix.jvm" &
+  samplers+=($!)
   docker run --rm --network "${project}_default" \
     -v "$BENCH_DIR:/scripts:ro" -v "$OUT_DIR:/out" \
     -e BASE_URL=http://api:3000 -e ENDPOINT="$endpoint" -e VUS="$vus" \
@@ -163,16 +130,10 @@ run_k6() {
 
 bench() {
   mkdir -p "$OUT_DIR"
-  local round=0
   for vus in $VU_LEVELS; do
     for endpoint in $ENDPOINTS; do
-      local order=(springboot nestjs)
-      ((round % 2)) && order=(nestjs springboot)
-      round=$((round + 1))
-      for backend in "${order[@]}"; do
-        echo "== $backend $endpoint vus=$vus"
-        run_k6 "$backend" "$endpoint" "$vus"
-      done
+      echo "== $endpoint vus=$vus"
+      run_k6 "$endpoint" "$vus"
     done
   done
   report
@@ -183,7 +144,7 @@ report() {
   printf '|---|---|---|---|---|---|---|---|---|\n'
   for endpoint in $ENDPOINTS; do
     for vus in $VU_LEVELS; do
-      for backend in springboot nestjs; do
+      for backend in springboot; do
         jq -r --arg b "$backend" '
           def r1: . * 10 | round / 10;
           "| \(.endpoint) | \(.vus) | \($b) | \(.requests) | \(.rps | r1) | \(.p50 | r1) | \(.p95 | r1) | \(.p99 | r1) | \(.errorRate * 10000 | round / 100)% |"
@@ -195,7 +156,7 @@ report() {
   printf '|---|---|---|---|---|---|---|\n'
   for endpoint in $ENDPOINTS; do
     for vus in $VU_LEVELS; do
-      for backend in springboot nestjs; do
+      for backend in springboot; do
         local prefix="$OUT_DIR/$backend-$endpoint-$vus"
         local res jvm
         res="$(awk '{ if ($1 > cpu) cpu = $1; if ($2 > mem) mem = $2 } END { printf "%.0f%% | %.0f", cpu, mem }' "$prefix.stats")"

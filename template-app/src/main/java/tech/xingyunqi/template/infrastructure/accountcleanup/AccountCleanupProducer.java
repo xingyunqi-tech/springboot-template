@@ -15,14 +15,13 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
-import tech.xingyunqi.template.common.core.alert.AlertReporter;
 import tech.xingyunqi.template.common.mybatis.AfterCommit;
 import tech.xingyunqi.template.common.redis.LockService;
 
 /**
  * 账号清理任务入队（nestjs jobId {@code user-<id>}）：job id 为 {@code user-<id>} 的名字型 UUID；同一用户的任务排队或执行中时跳过， 已结束、或未结束但超过
  * {@value #PENDING_RETENTION_HOURS} 小时未更新时先删除再入队。投递时持
- * {@code lock:account-cleanup:enqueue:user-<id>}，并发投递同一用户时只有一方入队。入队失败时告警。
+ * {@code lock:account-cleanup:enqueue:user-<id>}，并发投递同一用户时只有一方入队。入队失败时记录错误日志。
  */
 @Component
 public class AccountCleanupProducer {
@@ -36,15 +35,12 @@ public class AccountCleanupProducer {
     private final JobRequestScheduler jobs;
     private final StorageProvider storage;
     private final LockService locks;
-    private final AlertReporter alerts;
     private final Clock clock;
 
-    public AccountCleanupProducer(
-            JobRequestScheduler jobs, StorageProvider storage, LockService locks, AlertReporter alerts, Clock clock) {
+    public AccountCleanupProducer(JobRequestScheduler jobs, StorageProvider storage, LockService locks, Clock clock) {
         this.jobs = jobs;
         this.storage = storage;
         this.locks = locks;
-        this.alerts = alerts;
         this.clock = clock;
     }
 
@@ -61,7 +57,7 @@ public class AccountCleanupProducer {
         try {
             add(userId);
         } catch (RuntimeException e) {
-            AccountCleanupAlerts.raise(alerts, userId, e, null);
+            LOG.error("Failed to enqueue account cleanup for user {}", userId, e);
         }
     }
 

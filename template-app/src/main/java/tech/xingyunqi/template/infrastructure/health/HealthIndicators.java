@@ -1,8 +1,6 @@
 package tech.xingyunqi.template.infrastructure.health;
 
 import java.io.File;
-import java.net.URI;
-import java.net.http.HttpTimeoutException;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.Statement;
@@ -29,8 +27,6 @@ import org.springframework.core.env.Environment;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 import tech.xingyunqi.template.common.redis.RedisAutoConfiguration;
-import tech.xingyunqi.template.integrations.alipay.AlipayProperties;
-import tech.xingyunqi.template.integrations.wechat.WechatProperties;
 import tools.jackson.databind.json.JsonMapper;
 
 /** @nestjs/terminus 健康指示器：每项为 {@code {<key>: {...附加字段, status: "up"|"down"}}}，并发执行、按声明顺序汇总。 */
@@ -41,8 +37,6 @@ public class HealthIndicators implements DisposableBean {
     static final int DATABASE_TIMEOUT_MS = 1000;
     static final int POOL_UTILIZATION_THRESHOLD = 90;
     static final int REDIS_TIMEOUT_SECONDS = 5;
-    static final String WECHAT_API_URL = "https://api.weixin.qq.com/cgi-bin/getcallbackip";
-    static final String ALIPAY_GATEWAY_URL = "https://openapi.alipay.com/gateway.do";
     static final String POOL_STATS_SQL = """
             SELECT
               numbackends as active_connections,
@@ -73,10 +67,7 @@ public class HealthIndicators implements DisposableBean {
 
     private final DataSource dataSource;
     private final ObjectProvider<StringRedisTemplate> redis;
-    private final ExternalApiProbe probe;
     private final HealthProperties properties;
-    private final WechatProperties wechat;
-    private final AlipayProperties alipay;
     private final boolean redisEnabled;
     private final JsonMapper json;
     private final LongSupplier heapUsed;
@@ -85,18 +76,12 @@ public class HealthIndicators implements DisposableBean {
     public HealthIndicators(
             DataSource dataSource,
             ObjectProvider<StringRedisTemplate> redis,
-            ExternalApiProbe probe,
             HealthProperties properties,
-            WechatProperties wechat,
-            AlipayProperties alipay,
             Environment environment,
             JsonMapper json) {
         this.dataSource = dataSource;
         this.redis = redis;
-        this.probe = probe;
         this.properties = properties;
-        this.wechat = wechat;
-        this.alipay = alipay;
         this.redisEnabled = RedisAutoConfiguration.redisEnabled(environment);
         this.json = json;
         this.heapUsed = HeapUsage::afterGc;
@@ -111,8 +96,6 @@ public class HealthIndicators implements DisposableBean {
         if (redisEnabled) {
             checks.add(() -> redis("redis"));
         }
-        checks.add(() -> wechatApi("wechat_api"));
-        checks.add(() -> alipayApi("alipay_api"));
         return run(checks);
     }
 
@@ -243,38 +226,6 @@ public class HealthIndicators implements DisposableBean {
             Thread.currentThread().interrupt();
             return down(key, Map.of("message", message(e)));
         }
-    }
-
-    Check wechatApi(String key) {
-        if (!wechat.configured()) {
-            return up(key, Map.of("message", "WeChat not configured, skipped"));
-        }
-        return external(key, "GET", WECHAT_API_URL, false);
-    }
-
-    Check alipayApi(String key) {
-        if (!alipay.configured()) {
-            return up(key, Map.of("message", "Alipay not configured, skipped"));
-        }
-        return external(key, "HEAD", ALIPAY_GATEWAY_URL, true);
-    }
-
-    private Check external(String key, String method, String url, boolean methodNotAllowedIsUp) {
-        int status;
-        try {
-            status = probe.status(method, URI.create(url));
-        } catch (HttpTimeoutException e) {
-            return down(key, Map.of("message", "This operation was aborted"));
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return down(key, Map.of("message", "This operation was aborted"));
-        } catch (Exception e) {
-            return down(key, Map.of("message", "fetch failed"));
-        }
-        if ((status >= 200 && status < 300) || (methodNotAllowedIsUp && status == 405)) {
-            return up(key, Map.of("responseTime", "OK"));
-        }
-        return down(key, Map.of("statusCode", status));
     }
 
     private static Map<String, Object> ordered(String k1, Object v1, String k2, Object v2) {

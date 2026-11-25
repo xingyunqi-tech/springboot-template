@@ -137,48 +137,56 @@ class ModuleGeneratorTest {
     @Test
     @DisplayName("scaffold：controller 实现生成接口，方法抛 501，鉴权按基线 security 逐个声明；生成 service、repository 与 mapper")
     void scaffoldMixedAuth() throws IOException {
-        generator.scaffold("config", "Config");
+        generator.scaffold("health", "Health");
 
-        String controller = read(MODULES + "config/web/ConfigController.java");
+        String controller = read(MODULES + "health/web/HealthController.java");
         assertThat(controller)
-                .contains("package tech.xingyunqi.template.modules.config.web;")
-                .contains("import tech.xingyunqi.template.contract.api.ConfigApi;")
-                .contains("import tech.xingyunqi.template.contract.model.UpsertConfigDto;")
+                .contains("package tech.xingyunqi.template.modules.health.web;")
+                .contains("import tech.xingyunqi.template.contract.api.HealthApi;")
+                .contains("import tech.xingyunqi.template.contract.model.HealthCheck200Response;")
                 .contains("import org.jspecify.annotations.Nullable;")
-                .contains("@RestController\nclass ConfigController implements ConfigApi {")
+                .contains("@RestController\nclass HealthController implements HealthApi {")
                 .contains("    @Override\n    @PublicEndpoint\n"
-                        + "    public Config getConfig(String key, @Nullable Object acceptLanguage) {\n"
+                        + "    public HealthCheck200Response livenessProbe(@Nullable Object acceptLanguage) {\n"
                         + "        throw notImplemented();")
-                .contains("    @AuthenticatedOnly\n    public Config upsertConfig(String key, UpsertConfigDto"
-                        + " upsertConfigDto, @Nullable Object acceptLanguage) {")
+                .contains("    @AuthenticatedOnly\n"
+                        + "    public HealthCheck200Response healthCheck(@Nullable Object acceptLanguage) {")
                 .contains("HttpStatusException.of(501, null)");
-        assertThat(read(MODULES + "config/ConfigService.java")).contains("final ConfigRepository repository;");
-        assertThat(read(MODULES + "config/ConfigRepository.java")).contains("public interface ConfigRepository {}");
-        assertThat(read(MODULES + "config/persistence/ConfigMapper.java")).contains("@Mapper");
-        assertThat(read(MODULES + "config/persistence/ConfigRepositoryImpl.java"))
-                .contains("class ConfigRepositoryImpl implements ConfigRepository {");
-        assertThat(output.toString(StandardCharsets.UTF_8)).contains("upsertConfig  PUT /api/v1/config/{key}");
+        assertThat(read(MODULES + "health/HealthService.java")).contains("final HealthRepository repository;");
+        assertThat(read(MODULES + "health/HealthRepository.java")).contains("public interface HealthRepository {}");
+        assertThat(read(MODULES + "health/persistence/HealthMapper.java")).contains("@Mapper");
+        assertThat(read(MODULES + "health/persistence/HealthRepositoryImpl.java"))
+                .contains("class HealthRepositoryImpl implements HealthRepository {");
+        assertThat(output.toString(StandardCharsets.UTF_8)).contains("readinessProbe  GET /api/v1/health/ready");
 
-        assertThatThrownBy(() -> generator.scaffold("config", "Config"))
+        assertThatThrownBy(() -> generator.scaffold("health", "Health"))
                 .isInstanceOf(ModuleGenerator.GeneratorException.class)
-                .hasMessageContaining("ConfigApi is already implemented");
-        Files.delete(root.resolve(MODULES + "config/web/ConfigController.java"));
-        assertThatThrownBy(() -> generator.scaffold("config", "Config"))
+                .hasMessageContaining("HealthApi is already implemented");
+        Files.delete(root.resolve(MODULES + "health/web/HealthController.java"));
+        assertThatThrownBy(() -> generator.scaffold("health", "Health"))
                 .isInstanceOf(ModuleGenerator.GeneratorException.class)
                 .hasMessageContaining("file already exists");
     }
 
     @Test
-    @DisplayName("scaffold：所有方法鉴权相同时只在类上声明，泛型返回值带 import")
+    @DisplayName("scaffold：所有方法鉴权相同时只在类上声明")
     void scaffoldUniformAuth() throws IOException {
-        generator.scaffold("regions", "Regions");
+        generator.scaffold("users", "Users");
 
-        String controller = read(MODULES + "regions/web/RegionsController.java");
+        String controller = read(MODULES + "users/web/UsersController.java");
         assertThat(controller)
-                .contains("@RestController\n@PublicEndpoint\nclass RegionsController implements RegionsApi {")
+                .contains("@RestController\n@AuthenticatedOnly\nclass UsersController implements UsersApi {")
+                .doesNotContain("    @AuthenticatedOnly");
+    }
+
+    @Test
+    @DisplayName("scaffold：泛型返回值带 import")
+    void scaffoldGenericReturnImports() throws IOException {
+        generator.scaffold("auth", "Auth");
+
+        assertThat(read(MODULES + "auth/web/AuthController.java"))
                 .contains("import java.util.List;")
-                .contains("    @Override\n    public List<Region> getProvinces(@Nullable Object acceptLanguage) {")
-                .doesNotContain("    @PublicEndpoint");
+                .contains("    public List<SessionResponseDto> getMySessions(@Nullable Object acceptLanguage) {");
     }
 
     @Test

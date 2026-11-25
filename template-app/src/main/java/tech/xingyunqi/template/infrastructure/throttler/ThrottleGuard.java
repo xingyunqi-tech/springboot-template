@@ -37,8 +37,7 @@ public class ThrottleGuard implements HandlerInterceptor {
     private static final Pattern WHITESPACE = Pattern.compile("\\s+");
     private static final Map<FileDriver, String> UPLOAD_HANDLERS = Map.of(
             FileDriver.LOCAL, "FilesLocalController-uploadFile",
-            FileDriver.S3, "FilesS3Controller-uploadFile",
-            FileDriver.S3_PRESIGNED, "FilesS3PresignedController-uploadFile");
+            FileDriver.S3, "FilesS3Controller-uploadFile");
 
     record Rule(String handler, int limit, long ttlMs, boolean perUser) {}
 

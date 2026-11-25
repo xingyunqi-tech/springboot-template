@@ -170,8 +170,6 @@ class AlipayClientTest {
                 .isEqualTo("RSA2");
         assertThat(new AlipayProperties(null, null, null, null, "gbk", null).charsetOrDefault())
                 .isEqualTo("gbk");
-        assertThat(new AlipayProperties("a", null, null, null, null, null).configured())
-                .isTrue();
         assertThatThrownBy(() -> new AlipayProperties(null, null, null, "MD5", null, null))
                 .isInstanceOf(IllegalArgumentException.class);
     }

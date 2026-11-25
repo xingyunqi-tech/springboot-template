@@ -6,7 +6,6 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
-import tech.xingyunqi.template.common.core.alert.AlertReporter;
 
 /** 按 order 依次执行全部清理器，单个失败不影响其余清理器，全部执行后汇总抛出；全部成功时写 {@code account_cleanup}。 */
 @Component
@@ -16,14 +15,12 @@ public class AccountCleanupRunner {
 
     private final List<AccountDataCleaner> cleaners;
     private final AccountCleanupMapper mapper;
-    private final AlertReporter alerts;
 
-    public AccountCleanupRunner(List<AccountDataCleaner> cleaners, AccountCleanupMapper mapper, AlertReporter alerts) {
+    public AccountCleanupRunner(List<AccountDataCleaner> cleaners, AccountCleanupMapper mapper) {
         this.cleaners = cleaners.stream()
                 .sorted(Comparator.comparingInt(AccountDataCleaner::order))
                 .toList();
         this.mapper = mapper;
-        this.alerts = alerts;
     }
 
     public List<String> cleanerNames() {
@@ -50,10 +47,6 @@ public class AccountCleanupRunner {
     }
 
     public void reportFailure(int userId, Exception error) {
-        AccountCleanupAlerts.raise(
-                alerts,
-                userId,
-                error,
-                error instanceof AccountCleanupException cleanup ? cleanup.failedCleaners() : null);
+        LOG.error("Account cleanup for user {} failed", userId, error);
     }
 }

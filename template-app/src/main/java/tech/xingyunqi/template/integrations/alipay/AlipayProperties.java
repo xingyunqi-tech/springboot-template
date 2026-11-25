@@ -25,10 +25,6 @@ public record AlipayProperties(
         }
     }
 
-    public boolean configured() {
-        return appId != null && !appId.isEmpty();
-    }
-
     public String gatewayOrDefault() {
         if (gateway != null && !gateway.isEmpty()) {
             return gateway;

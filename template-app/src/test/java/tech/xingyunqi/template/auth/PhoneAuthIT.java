@@ -27,7 +27,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import tech.xingyunqi.template.common.redis.Cache;
 import tech.xingyunqi.template.integrations.sms.AliyunSmsProvider;
-import tech.xingyunqi.template.modules.notifications.domain.Notification;
 import tech.xingyunqi.template.support.StubServer;
 import tech.xingyunqi.template.support.TestcontainersConfiguration;
 import tools.jackson.databind.JsonNode;
@@ -135,14 +134,6 @@ class PhoneAuthIT {
         return response.data().toString();
     }
 
-    void assertDefaultNotificationSettings(JsonNode user) {
-        assertThat(jdbc.queryForList(
-                        "select category from notification_setting where \"userId\" = ?",
-                        String.class,
-                        user.path("id").asInt()))
-                .containsExactlyInAnyOrderElementsOf(Notification.CATEGORIES);
-    }
-
     void stubMiniLogin(String openId) {
         STUB.on(
                 "/sns/jscode2session",
@@ -225,7 +216,6 @@ class PhoneAuthIT {
                         .toString())
                 .isEqualTo("{\"id\":2}");
         assertThat(cache.get("sms:code:register:" + phone)).isNull();
-        assertDefaultNotificationSettings(user);
 
         storeCode(phone, "register", "123456");
         assertThat(errors(post(
@@ -335,7 +325,6 @@ class PhoneAuthIT {
         assertThat(user.path("gender").asInt()).isZero();
         assertThat(user.path("role").toString()).isEqualTo("{\"id\":2}");
         assertThat(STUB.requests("/sns/jscode2session").getFirst().query()).contains("js_code=c1");
-        assertDefaultNotificationSettings(user);
 
         AuthApi.Response second = post("/api/v1/auth/wechat/login", Map.of("code", "c2", "type", "mini_app"));
         assertThat(second.data().path("user").path("id").asInt())
@@ -364,7 +353,6 @@ class PhoneAuthIT {
         assertThat(login.data().path("user").path("nickname").asString()).isEqualTo("WX");
         assertThat(login.data().path("user").path("gender").asInt()).isEqualTo(2);
         assertThat(login.data().path("user").path("wechatUnionId").asString()).isEqualTo("un");
-        assertDefaultNotificationSettings(login.data().path("user"));
 
         STUB.on("/sns/oauth2/access_token", StubServer.Reply.json("{\"errcode\":40029,\"errmsg\":\"invalid code\"}"));
         assertThat(errors(post("/api/v1/auth/wechat/login", Map.of("code", "c", "type", "app"))))
@@ -388,7 +376,6 @@ class PhoneAuthIT {
         assertThat(created.data().path("user").path("role").toString()).isEqualTo("{\"id\":2}");
         assertThat(STUB.requests("/wxa/business/getuserphonenumber").getFirst().body())
                 .isEqualTo("{\"code\":\"p\"}");
-        assertDefaultNotificationSettings(created.data().path("user"));
 
         String boundOpenId = newOpenId("bind");
         stubMiniLogin(boundOpenId);
@@ -476,7 +463,6 @@ class PhoneAuthIT {
         assertThat(user.path("nickname").asString()).isEqualTo("支付宝用户");
         assertThat(user.path("provider").asString()).isEqualTo("alipay");
         assertThat(user.path("role").toString()).isEqualTo("{\"id\":2}");
-        assertDefaultNotificationSettings(user);
 
         AuthApi.Response second = post("/api/v1/auth/alipay/login", Map.of("authCode", "a2"));
         assertThat(second.data().path("user").path("id").asInt())

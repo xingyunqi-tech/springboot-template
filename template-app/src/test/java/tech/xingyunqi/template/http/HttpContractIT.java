@@ -194,7 +194,7 @@ class HttpContractIT {
     @Test
     @DisplayName("THROTTLE_ENABLED=false 时不输出任何限流头")
     void throttleDisabledSendsNoRateLimitHeaders() throws Exception {
-        MockHttpServletResponse response = get("/");
+        MockHttpServletResponse response = get("/api/health");
         assertThat(response.getStatus()).isEqualTo(200);
         assertThat(response.getHeaderNames())
                 .noneMatch(name -> name.startsWith("X-RateLimit-") || name.equals("Retry-After"));
@@ -320,7 +320,9 @@ class HttpContractIT {
 
     static Stream<Arguments> invalidJsonRejectedBeforeRouting() {
         return Stream.of(
-                Arguments.of("POST", "/api/v1/nope"), Arguments.of("GET", "/"), Arguments.of("PATCH", "/api/health"));
+                Arguments.of("POST", "/api/v1/nope"),
+                Arguments.of("GET", "/api/health"),
+                Arguments.of("PATCH", "/api/health"));
     }
 
     @ParameterizedTest(name = "{0} {1}")
@@ -440,7 +442,8 @@ class HttpContractIT {
                         .append(";q=")
                         .append(qualities[i % 5]);
             }
-            assertThat(get("/", Map.of("Accept-Language", header.toString())).getStatus())
+            assertThat(get("/api/health", Map.of("Accept-Language", header.toString()))
+                            .getStatus())
                     .isEqualTo(200);
         }
     }
@@ -588,7 +591,7 @@ class HttpContractIT {
         @Test
         @DisplayName("沿用合法的入站 X-Request-Id")
         void echoesValidId() throws Exception {
-            assertThat(get("/", Map.of("X-Request-Id", "abc.1:2-3")).getHeader("X-Request-Id"))
+            assertThat(get("/api/health", Map.of("X-Request-Id", "abc.1:2-3")).getHeader("X-Request-Id"))
                     .isEqualTo("abc.1:2-3");
         }
 
@@ -596,14 +599,16 @@ class HttpContractIT {
         @MethodSource("tech.xingyunqi.template.http.HttpContractIT#invalidRequestIds")
         @DisplayName("非法或缺失时生成 UUID")
         void generatesUuid(String incoming) throws Exception {
-            String generated = get("/", Map.of("X-Request-Id", incoming)).getHeader("X-Request-Id");
+            String generated =
+                    get("/api/health", Map.of("X-Request-Id", incoming)).getHeader("X-Request-Id");
             assertThat(UUID.fromString(generated).toString()).isEqualTo(generated);
         }
 
         @Test
         @DisplayName("多个同名 X-Request-Id 头时生成 UUID")
         void multipleHeadersGenerateUuid() throws Exception {
-            String generated = send(request(HttpMethod.GET, URI.create("/")).header("X-Request-Id", "a", "b"))
+            String generated = send(request(HttpMethod.GET, URI.create("/api/health"))
+                            .header("X-Request-Id", "a", "b"))
                     .getHeader("X-Request-Id");
             assertThat(UUID.fromString(generated).toString()).isEqualTo(generated);
         }
@@ -615,7 +620,7 @@ class HttpContractIT {
         @Test
         @DisplayName("非生产环境回显来源")
         void developmentReflectsOrigin() throws Exception {
-            MockHttpServletResponse response = get("/", Map.of("Origin", "http://a.com"));
+            MockHttpServletResponse response = get("/api/health", Map.of("Origin", "http://a.com"));
             assertThat(response.getHeader("Access-Control-Allow-Origin")).isEqualTo("http://a.com");
             assertThat(response.getHeader("Access-Control-Allow-Credentials")).isEqualTo("true");
             assertThat(response.getHeader("Vary")).isEqualTo("Origin");
@@ -626,7 +631,7 @@ class HttpContractIT {
         @Test
         @DisplayName("无 Origin 时不输出 Allow-Origin")
         void noOriginHeader() throws Exception {
-            MockHttpServletResponse response = get("/");
+            MockHttpServletResponse response = get("/api/health");
             assertThat(response.getHeader("Access-Control-Allow-Origin")).isNull();
             assertThat(response.getHeader("Vary")).isEqualTo("Origin");
         }
@@ -657,7 +662,7 @@ class HttpContractIT {
         @Test
         @DisplayName("与 nestjs helmet 输出一致，HSTS 在所有环境发送")
         void matchesNestjsHelmet() throws Exception {
-            MockHttpServletResponse response = get("/");
+            MockHttpServletResponse response = get("/api/health");
             assertThat(response.getHeader("Content-Security-Policy")).startsWith("default-src 'self';base-uri 'self';");
             assertThat(response.getHeader("Strict-Transport-Security"))
                     .isEqualTo("max-age=31536000; includeSubDomains");

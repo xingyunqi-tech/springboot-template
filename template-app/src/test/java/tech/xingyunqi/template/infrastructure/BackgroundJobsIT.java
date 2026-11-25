@@ -350,8 +350,8 @@ class BackgroundJobsIT {
     }
 
     @Test
-    @DisplayName("账号清理共 5 次尝试，按 10s、20s、40s、80s 退避，最后一次失败时告警并计 failed")
-    void accountCleanupFinalFailureRaisesAlert() throws Exception {
+    @DisplayName("账号清理共 5 次尝试，按 10s、20s、40s、80s 退避，最后一次失败计 failed")
+    void accountCleanupFinalFailureIsCounted() throws Exception {
         int userId = newUser();
         FAILING.add(userId);
         UUID id = AccountCleanupProducer.jobId(userId);
@@ -377,18 +377,10 @@ class BackgroundJobsIT {
         assertThat(retryDelays(job))
                 .containsExactly(
                         Duration.ofSeconds(10), Duration.ofSeconds(20), Duration.ofSeconds(40), Duration.ofSeconds(80));
-        Map<String, Object> alert = jdbc.queryForMap(
-                "select type, level, message, payload::text as payload from admin_alert where \"dedupKey\" = ?",
-                "accountCleanupFailed:" + userId);
         String reason = "Account cleanup for user " + userId + " failed: files (s3 down)";
-        assertThat(alert)
-                .containsEntry("type", "accountCleanupFailed")
-                .containsEntry("level", "WARN")
-                .containsEntry("message", "用户 " + userId + " 的注销数据清理失败：" + reason)
-                .containsEntry(
-                        "payload",
-                        "{\"reason\": \"" + reason + "\", \"userId\": " + userId
-                                + ", \"failedCleaners\": [\"files\"]}");
+        assertThat(job.getJobStatesOfType(FailedState.class).reduce((first, second) -> second))
+                .hasValueSatisfying(
+                        state -> assertThat(state.getExceptionMessage()).isEqualTo(reason));
         assertThat(jdbc.queryForObject(
                         "select count(*) from account_cleanup where \"userId\" = ?", Integer.class, userId))
                 .isZero();
@@ -396,19 +388,12 @@ class BackgroundJobsIT {
     }
 
     @Test
-    @DisplayName("运行 background server 的进程登记三个 recurring job（cron 与时区）")
+    @DisplayName("运行 background server 的进程登记 recurring job（cron 与时区）")
     void recurringJobsAreRegistered() throws Exception {
-        await(() -> storage.getRecurringJobs().size() == 3);
+        await(() -> storage.getRecurringJobs().size() == 1);
         Map<String, String> schedules = storage.getRecurringJobs().stream()
                 .collect(Collectors.toMap(
                         RecurringJob::getId, job -> job.getScheduleExpression() + " " + job.getZoneId()));
-        assertThat(schedules)
-                .isEqualTo(Map.of(
-                        "cleanup-old-sessions",
-                        "0 3 * * * UTC",
-                        "cleanup-read-notifications",
-                        "0 4 * * * UTC",
-                        "account-cleanup-compensation",
-                        "25 * * * * Asia/Shanghai"));
+        assertThat(schedules).isEqualTo(Map.of("cleanup-old-sessions", "0 3 * * * UTC"));
     }
 }

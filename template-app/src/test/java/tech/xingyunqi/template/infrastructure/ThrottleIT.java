@@ -92,7 +92,7 @@ class ThrottleIT {
     void defaultRuleSetsHeadersThenBlocks() throws Exception {
         String ip = newIp();
         for (int remaining = 2; remaining >= 0; remaining--) {
-            MockHttpServletResponse response = get("/", ip);
+            MockHttpServletResponse response = get("/api/health", ip);
             assertThat(response.getStatus()).isEqualTo(200);
             assertThat(response.getHeader("X-RateLimit-Limit")).isEqualTo("3");
             assertThat(response.getHeader("X-RateLimit-Remaining")).isEqualTo(Integer.toString(remaining));
@@ -100,17 +100,19 @@ class ThrottleIT {
                     .isBetween(1, 60);
             assertThat(response.getHeader("Retry-After")).isNull();
         }
-        double before = metrics.value("http_requests_total", "GET", "/", "429");
+        double before = metrics.value("http_requests_total", "GET", "/api/health", "429");
 
-        MockHttpServletResponse blocked = get("/", ip);
+        MockHttpServletResponse blocked = get("/api/health", ip);
         assertThat(blocked.getStatus()).isEqualTo(429);
         assertThat(Integer.parseInt(blocked.getHeader("Retry-After"))).isBetween(1, 20);
         assertNoRateHeaders(blocked);
         assertThat(blocked.getContentAsString(StandardCharsets.UTF_8))
                 .isEqualTo("{\"code\":429,\"message\":\"Too many requests, please try again later\",\"data\":null}");
-        assertThat(metrics.value("http_requests_total", "GET", "/", "429")).isEqualTo(before + 1);
+        assertThat(metrics.value("http_requests_total", "GET", "/api/health", "429"))
+                .isEqualTo(before + 1);
 
-        MockHttpServletResponse zh = send(MockMvcRequestBuilders.get("/").header("Accept-Language", "zh"), ip);
+        MockHttpServletResponse zh =
+                send(MockMvcRequestBuilders.get("/api/health").header("Accept-Language", "zh"), ip);
         assertThat(zh.getContentAsString(StandardCharsets.UTF_8))
                 .isEqualTo("{\"code\":429,\"message\":\"请求过于频繁，请稍后再试\",\"data\":null}");
     }
@@ -146,17 +148,17 @@ class ThrottleIT {
             MockHttpServletResponse unmatched = get("/api/v1/nope", ip);
             assertThat(unmatched.getStatus()).isEqualTo(404);
             assertNoRateHeaders(unmatched);
-            MockHttpServletResponse preflight = send(MockMvcRequestBuilders.options("/"), ip);
+            MockHttpServletResponse preflight = send(MockMvcRequestBuilders.options("/api/health"), ip);
             assertThat(preflight.getStatus()).isEqualTo(204);
             assertNoRateHeaders(preflight);
         }
-        assertThat(get("/", ip).getHeader("X-RateLimit-Remaining")).isEqualTo("2");
-        get("/", ip);
-        get("/", ip);
-        assertThat(get("/", ip).getStatus()).isEqualTo(429);
-        MockHttpServletResponse health = get("/api/health", ip);
-        assertThat(health.getStatus()).isEqualTo(200);
-        assertThat(health.getHeader("X-RateLimit-Remaining")).isEqualTo("2");
+        assertThat(get("/api/health", ip).getHeader("X-RateLimit-Remaining")).isEqualTo("2");
+        get("/api/health", ip);
+        get("/api/health", ip);
+        assertThat(get("/api/health", ip).getStatus()).isEqualTo(429);
+        MockHttpServletResponse live = get("/api/v1/health/live", ip);
+        assertThat(live.getStatus()).isEqualTo(200);
+        assertThat(live.getHeader("X-RateLimit-Remaining")).isEqualTo("2");
     }
 
     @Test
@@ -189,7 +191,7 @@ class ThrottleIT {
     @DisplayName("公开路由与监控令牌路由忽略令牌、按 IP 计数")
     void publicAndMonitoringRoutesCountPerIp() throws Exception {
         String token = token(newUserId());
-        for (String path : List.of("/", "/metrics", "/api/v1/health")) {
+        for (String path : List.of("/api/health", "/metrics", "/api/v1/health")) {
             String first = newIp();
             String second = newIp();
             for (int i = 0; i < 3; i++) {
@@ -236,24 +238,24 @@ class ThrottleIT {
     void forwardedForWithTrustProxy() throws Exception {
         String shared = newIp();
         for (int i = 0; i < 3; i++) {
-            get("/", newIp() + ", " + shared);
+            get("/api/health", newIp() + ", " + shared);
         }
-        assertThat(get("/", "203.0.113.9, " + shared).getStatus()).isEqualTo(429);
+        assertThat(get("/api/health", "203.0.113.9, " + shared).getStatus()).isEqualTo(429);
     }
 
     @Test
     @DisplayName("Redis 中写 nestjs 键加 :gcra 后缀，值为 3 位小数毫秒串，过期时间不超过周期；不触碰 nestjs 计数键")
     void storesTatUnderNestjsKey() throws Exception {
         String ip = newIp();
-        String key = RateLimiter.key("HomeController-appInfo", "ip:" + ip);
+        String key = RateLimiter.key("HomeController-healthCheck", "ip:" + ip);
         String counter = key.substring(0, key.length() - ":gcra".length());
         redis.opsForValue().set(counter, "7", 60, TimeUnit.SECONDS);
         redis.opsForValue().set(counter + ":block", "1", 60, TimeUnit.SECONDS);
 
-        assertThat(get("/", ip).getStatus()).isEqualTo(200);
-        get("/", ip);
-        get("/", ip);
-        assertThat(get("/", ip).getStatus()).isEqualTo(429);
+        assertThat(get("/api/health", ip).getStatus()).isEqualTo(200);
+        get("/api/health", ip);
+        get("/api/health", ip);
+        assertThat(get("/api/health", ip).getStatus()).isEqualTo(429);
 
         String stored = redis.opsForValue().get(key);
         assertThat(stored).matches("\\d+\\.\\d{3}");

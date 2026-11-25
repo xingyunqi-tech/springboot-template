@@ -14,7 +14,7 @@
     <version>${revision}</version>
     <packaging>pom</packaging>
     <name>springboot-template</name>
-    <description>Spring Boot 后端模板，API 契约与 nestjs-template 一致</description>
+    <description>Spring Boot 后端模板，对外行为遵守跨语言平台约定</description>
 
     <licenses>
         <license>
@@ -450,6 +450,7 @@
                         <excludes>
                             <exclude>TEMPLATE_PLAN.md</exclude>
                             <exclude>docs/contract.md</exclude>
+                            <exclude>docs/platform-conventions.md</exclude>
                         </excludes>
                         <flexmark/>
                     </markdown>
@@ -506,12 +507,6 @@
             <id>e2e</id>
             <modules>
                 <module>tests/e2e</module>
-            </modules>
-        </profile>
-        <profile>
-            <id>parity</id>
-            <modules>
-                <module>tests/parity</module>
             </modules>
         </profile>
     </profiles>

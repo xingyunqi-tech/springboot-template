@@ -30,8 +30,7 @@ class WechatClientTest {
     }
 
     WechatClient client(String base) {
-        return new WechatClient(
-                new WechatProperties("app", "app-secret", "mini", "mini-secret", base, null, null, null), cache, JSON);
+        return new WechatClient(new WechatProperties("app", "app-secret", "mini", "mini-secret", base), cache, JSON);
     }
 
     WechatClient client() {
@@ -73,8 +72,8 @@ class WechatClientTest {
     @Test
     @DisplayName("小程序登录：未配置、errcode、HTTP 错误与连接失败分别映射为 422")
     void miniAppLoginErrors() throws Exception {
-        WechatClient unconfigured = new WechatClient(
-                new WechatProperties(null, null, "", "", stub.baseUrl(), null, null, null), cache, JSON);
+        WechatClient unconfigured =
+                new WechatClient(new WechatProperties(null, null, "", "", stub.baseUrl()), cache, JSON);
         assertThat(errors(thrown(() -> unconfigured.miniAppLogin("c")))).isEqualTo(Map.of("wechat", "notConfigured"));
 
         stub.on("/sns/jscode2session", StubServer.Reply.json("{\"errcode\":40029,\"errmsg\":\"invalid code\"}"));
@@ -140,8 +139,8 @@ class WechatClientTest {
     @Test
     @DisplayName("APP 登录：未配置、换 token 失败与取用户信息失败")
     void appLoginErrors() {
-        WechatClient unconfigured = new WechatClient(
-                new WechatProperties("", "", "mini", "s", stub.baseUrl(), null, null, null), cache, JSON);
+        WechatClient unconfigured =
+                new WechatClient(new WechatProperties("", "", "mini", "s", stub.baseUrl()), cache, JSON);
         assertThat(errors(thrown(() -> unconfigured.appLogin("c")))).isEqualTo(Map.of("wechat", "notConfigured"));
 
         stub.on("/sns/oauth2/access_token", StubServer.Reply.json("{\"errcode\":40163,\"errmsg\":\"used\"}"));
@@ -223,8 +222,7 @@ class WechatClientTest {
         stub.on("/cgi-bin/stable_token", StubServer.Reply.json("{\"errcode\":40013,\"errmsg\":\"invalid appid\"}"));
         assertThat(errors(thrown(() -> client().getPhoneNumber("p")))).isEqualTo(Map.of("wechat", "requestFailed"));
 
-        WechatClient unconfigured =
-                new WechatClient(new WechatProperties("a", "b", null, null, null, null, null, null), cache, JSON);
+        WechatClient unconfigured = new WechatClient(new WechatProperties("a", "b", null, null, null), cache, JSON);
         assertThat(errors(thrown(() -> unconfigured.getPhoneNumber("p")))).isEqualTo(Map.of("wechat", "notConfigured"));
     }
 
@@ -248,9 +246,7 @@ class WechatClientTest {
     @Test
     @DisplayName("默认接口根地址为 api.weixin.qq.com")
     void defaultApiBase() {
-        assertThat(new WechatProperties(null, null, null, null, null, null, null, null).apiBaseOrDefault())
+        assertThat(new WechatProperties(null, null, null, null, null).apiBaseOrDefault())
                 .isEqualTo("https://api.weixin.qq.com");
-        assertThat(new WechatProperties("a", "", null, null, null, null, null, null).configured())
-                .isFalse();
     }
 }

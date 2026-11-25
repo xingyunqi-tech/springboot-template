@@ -2,8 +2,8 @@
 
 > 本文件面向 AI 助手（`AGENTS.md` 与本文件内容相同）。人类开发者请看 [README.md](README.md)。
 
-Spring Boot 后端模板，与 nestjs-template（`release/exam-prep`）**API 契约一致**：vite-vue3-temp、uniapp-template 用 Orval 从 `/docs-json` 生成的前端可以无改动切换到本服务。
-Java 25、Spring Boot 4.1.2、Maven 多模块，包名 `tech.xingyunqi.template`。完整方案与阶段划分见 `TEMPLATE_PLAN.md`，使用文档在 `docs/`。
+Spring Boot 后端模板。对外行为以《跨语言平台约定》[`docs/platform-conventions.md`](docs/platform-conventions.md)（下称「约定」）为准；改造方案与批次划分见 `TEMPLATE_PLAN.md`（v2），本文件与约定、方案冲突时以约定、方案为准。
+Java 25、Spring Boot 4.1.2、Maven 多模块，包名 `tech.xingyunqi.template`。使用文档在 `docs/`。
 
 ## 命令：一律通过 Makefile
 
@@ -21,9 +21,7 @@ Java 25、Spring Boot 4.1.2、Maven 多模块，包名 `tech.xingyunqi.template`
 | 契约测试                                                                  | `make test-contract`                      |
 | CI 门禁（覆盖率行 ≥80%、分支 ≥70%，测试数量下限）                                       | `make test-ci`                            |
 | E2E（构建镜像，compose 起完整服务栈后黑盒测试）                                         | `make e2e`                                |
-| parity（先 `make nestjs-up`，本服务以限流开启运行在 3000）                           | `make test-parity`                        |
 | 迁移校验                                                                  | `make migrations`                         |
-| 同步共享产物                                                                | `make openapi-sync` / `make openapi-copy` |
 | 本地 CI                                                                 | `make ci`                                 |
 
 `make check` = spotless:check + 编译 + Checkstyle + 单元测试 + ArchUnit，是 pre-push 钩子。宣称改动完成之前，`make check`、`make it`、`make test-contract` 必须通过；涉及部署形态的改动再跑 `make e2e` 与 `make docker-build`。
@@ -32,8 +30,10 @@ Java 25、Spring Boot 4.1.2、Maven 多模块，包名 `tech.xingyunqi.template`
 
 ## 契约：spec-first
 
+- 当前 web 层仍是 v1 的 spec-first 实现，方案 B3 切换为 code-first（springdoc）后本节删除。
 - `openapi/nestjs-baseline.json` 是 nestjs `/docs-json` 的原始字节，`GET /docs-json` 原样返回。
-- `openapi/{nestjs-baseline.json,validation.json,SOURCE,nest_handlers.json}`、`db/nestjs-schema.sql`、`scripts/{openapi-sync.sh,schema_snapshot.py,gen_validation_cases.py,gen_nest_handlers.py,nestjs/}`、`tests/contract/fixtures/validation-cases.json` 是与 fastapi-temp、go-template **逐字节相同的共享产物**，只能通过 `make openapi-sync` / `make openapi-copy` 更新，不得手改。接口变更先在 nestjs 落地。
+- `openapi/{nestjs-baseline.json,validation.json,nest_handlers.json}`、`db/nestjs-schema.sql`、`scripts/schema_snapshot.py`、`tests/contract/fixtures/validation-cases.json` 是 v1 的 nestjs 产物，只读，B3 删除；本仓库不从 nestjs 或其他仓库同步任何产物。
+- `docs/platform-conventions.md` 与 fastapi-temp、go-template 逐字节相同，不在本仓库单独修改；需要改动时写进汇报，由协调方统一修改并同步。
 - `openapi/scope.yaml` 列出本期已实现的 operationId（及 `permissions`、`undocumentedOperations`）；`template-contract` 只为它们生成 `*Api` 接口。新增实现时先把 operationId 加进去，再构建、实现。
 - `openapi/codegen-overlay.yaml` 只作用于代码生成输入，不改变对外文档。
 - 需要替换响应形状的 schema 由 `template-contract/pom.xml` 的 `schemaMappings` 映射到 `template-views` 的手写 record。
@@ -46,7 +46,7 @@ Java 25、Spring Boot 4.1.2、Maven 多模块，包名 `tech.xingyunqi.template`
 |----------------------------------------------------------|-------------------------------------------------------------------------------------|
 | `template-common/*`                                      | 与业务无关的 starter（core、json、web、redis、mybatis、security、oss、mail、observability），以自动配置注册 |
 | `template-app/.../core/{auth,users,permissions,session}` | 认证、用户、RBAC、会话；`domain/`、`persistence/`、端口接口、service、`web/`                          |
-| `template-app/.../infrastructure/*`                      | throttler、health、metrics、queue、scheduler、audit、alerting、accountcleanup、files        |
+| `template-app/.../infrastructure/*`                      | throttler、health、metrics、queue、scheduler、audit、accountcleanup、files                 |
 | `template-app/.../integrations/*`                        | mail、sms、wechat、alipay、http                                                         |
 | `template-app/.../modules/*`                             | 通用模块（service + repository 两层）                                                       |
 | `template-app/.../cli`                                   | `AppRole`（`APP_ROLE`：api / worker / migrate / seed）、`Seeder`                        |
@@ -70,13 +70,13 @@ Java 25、Spring Boot 4.1.2、Maven 多模块，包名 `tech.xingyunqi.template`
 
 ## 禁止事项
 
-- 手改共享产物、`docs/contract.md`、生成代码（`template-contract/target`）。
+- 手改 nestjs 产物（见「契约」一节）、`docs/platform-conventions.md`、`docs/contract.md`、生成代码（`template-contract/target`）。
 - 新增基线之外的端点；按 spec 的响应码设置 HTTP 状态（基线标 201 的 `createUser` 实际返回 200）。
 - 直接使用 `@Transactional`；在 service 内捕获数据访问异常后改抛 `HttpStatusException`。
 - 字段注入、`@Value` 注入、`System.getenv`、`System.out` / `System.err`。
 - 引入 Hutool、Sa-Token、`org.dromara` 依赖（enforcer 与 ArchUnit 双重禁止）。
 - 测试中跳过 Testcontainers（不用 `disabledWithoutDocker`）；用外层事务包裹依赖提交语义的测试。
-- 降低 JaCoCo 阈值或 `ci/test-floor.properties` 下限来让 CI 通过。
+- 为让 CI 通过而降低 JaCoCo 阈值或 `ci/test-floor.properties` 下限；随被测代码一起删除的测试除外，此时按删除后的实际数量重设下限，并在汇报与提交说明中列出删除的测试类。
 
 ## 注释规范
 

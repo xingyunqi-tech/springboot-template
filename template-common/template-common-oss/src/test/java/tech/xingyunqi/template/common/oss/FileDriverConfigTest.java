@@ -27,12 +27,6 @@ class FileDriverConfigTest {
         String s3() {
             return "s3";
         }
-
-        @Bean
-        @ConditionalOnFileDriver(FileDriver.S3_PRESIGNED)
-        String s3Presigned() {
-            return "s3-presigned";
-        }
     }
 
     final ApplicationContextRunner runner = new ApplicationContextRunner().withUserConfiguration(Controllers.class);
@@ -45,7 +39,7 @@ class FileDriverConfigTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"local", "s3", "s3-presigned"})
+    @ValueSource(strings = {"local", "s3"})
     @DisplayName("合法取值只注册对应驱动的 bean")
     void registersMatchingDriverOnly(String driver) {
         assertThat(FileStorageProperties.fileDriver(driver).value()).isEqualTo(driver);
@@ -60,12 +54,12 @@ class FileDriverConfigTest {
     void rejectsEmptyAndInvalidValues(String driver) {
         assertThatThrownBy(() -> FileStorageProperties.fileDriver(driver))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageStartingWith("FILE_DRIVER must be one of local, s3, s3-presigned");
+                .hasMessageStartingWith("FILE_DRIVER must be one of local, s3");
         runner.withPropertyValues("app.file.driver=" + driver)
                 .run(context -> assertThat(context)
                         .hasFailed()
                         .getFailure()
                         .rootCause()
-                        .hasMessageStartingWith("FILE_DRIVER must be one of local, s3, s3-presigned"));
+                        .hasMessageStartingWith("FILE_DRIVER must be one of local, s3"));
     }
 }

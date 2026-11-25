@@ -15,7 +15,6 @@ import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceClientConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import tech.xingyunqi.template.common.core.alert.AlertReporter;
 import tech.xingyunqi.template.common.observability.metrics.AppMetrics;
 import tech.xingyunqi.template.common.redis.throttle.RateLimiter;
 import tools.jackson.databind.json.JsonMapper;
@@ -60,14 +59,12 @@ public class RedisAutoConfiguration {
             Environment environment,
             ObjectProvider<DataRedisConnectionDetails> details,
             AppMetrics metrics,
-            ObjectProvider<AlertReporter> alerts,
             Clock clock) {
         if (!redisEnabled(environment)) {
-            return new RateLimiter(null, null, metrics, alerts::getIfAvailable, clock);
+            return new RateLimiter(null, null, metrics, clock);
         }
         LettuceConnectionFactory factory = connectionFactory(details.getObject(), RateLimiter.COMMAND_TIMEOUT);
-        return new RateLimiter(
-                new StringRedisTemplate(factory), factory::destroy, metrics, alerts::getIfAvailable, clock);
+        return new RateLimiter(new StringRedisTemplate(factory), factory::destroy, metrics, clock);
     }
 
     /** 与主连接同一 Redis，单条命令超时为 {@code commandTimeout}；断线期间命令立即失败而不排队。 */

@@ -1,5 +1,4 @@
 operations:
-  - getAppInfo
   - simpleHealthCheck
   - healthCheck
   - livenessProbe
@@ -37,48 +36,7 @@ operations:
     permissions: [user:update]
   - operationId: deleteUser
     permissions: [user:delete]
-  - operationId: adminRetriggerAccountCleanup
-    permissions: [user:delete]
   - uploadFile
-  - getNotifications
-  - getUnreadCount
-  - getNotification
-  - markNotificationAsRead
-  - markAllNotificationsAsRead
-  - deleteNotification
-  - getNotificationSettings
-  - updateNotificationSettings
-  - getAddresses
-  - getDefaultAddress
-  - getAddress
-  - createAddress
-  - updateAddress
-  - deleteAddress
-  - setDefaultAddress
-  - getFavorites
-  - createFavorite
-  - deleteFavorite
-  - toggleFavorite
-  - checkFavorite
-  - createFeedback
-  - getFeedbacks
-  - getFeedback
-  - getConfig
-  - operationId: getConfigAsAdmin
-    permissions: [system:config]
-  - operationId: upsertConfig
-    permissions: [system:config]
-  - getProvinces
-  - getCities
-  - getDistricts
-  - getRegionByCode
-  - getRegionTree
-  - queryRegions
-  - getAppProfile
-  - operationId: adminUpdateAppProfile
-    permissions: [system:config]
-  - getMyConsents
-  - agreeConsent
 undocumentedOperations:
   - operationId: readPrivateFile
     method: get

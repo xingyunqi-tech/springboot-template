@@ -17,7 +17,7 @@ import tech.xingyunqi.template.infrastructure.queue.QueueJobFilter;
 
 /**
  * 进程内串行执行（BullMQ 并发 1）：已有清理在执行时抛 {@link JobYieldException} 让出 worker；执行时持
- * {@code lock:account-cleanup:user-<id>}，锁被占用时跳过；失败由队列重试并重新执行全部清理器，最后一次仍失败时告警。
+ * {@code lock:account-cleanup:user-<id>}，锁被占用时跳过；失败由队列重试并重新执行全部清理器，最后一次仍失败时记 error 日志。
  */
 @Component
 public class AccountCleanupJobHandler implements JobRequestHandler<AccountCleanupJob> {

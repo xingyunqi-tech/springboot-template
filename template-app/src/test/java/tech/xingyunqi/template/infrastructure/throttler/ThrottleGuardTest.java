@@ -33,7 +33,7 @@ class ThrottleGuardTest {
     static ThrottleGuard guard(int trustProxy, FileDriver fileDriver) {
         return new ThrottleGuard(
                 new ThrottlerProperties("true", 60, 100),
-                new RateLimiter(null, null, new AppMetrics("app"), () -> null, CLOCK),
+                new RateLimiter(null, null, new AppMetrics("app"), CLOCK),
                 JWT,
                 SECRET,
                 trustProxy,
@@ -61,8 +61,6 @@ class ThrottleGuardTest {
         assertThat(local.handlerName("notInTable")).isEqualTo("notInTable");
         assertThat(local.handlerName("uploadFile")).isEqualTo("FilesLocalController-uploadFile");
         assertThat(guard(0, "s3").handlerName("uploadFile")).isEqualTo("FilesS3Controller-uploadFile");
-        assertThat(guard(0, "s3-presigned").handlerName("uploadFile"))
-                .isEqualTo("FilesS3PresignedController-uploadFile");
     }
 
     @Test
