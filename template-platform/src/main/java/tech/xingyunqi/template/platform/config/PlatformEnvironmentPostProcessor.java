@@ -19,7 +19,8 @@ import tech.xingyunqi.template.platform.observability.JsonLogFormatter;
 /**
  * 约定 §9 变量到 Spring 配置：{@code DATABASE_URL} → {@code spring.datasource.*}；{@code REDIS_URL} →
  * {@code spring.data.redis.url}，未设置时不装配 Redis；{@code LOG_FORMAT=json} → 结构化控制台日志。另以最低优先级提供消息文件、
- * {@code /openapi.json}、{@code /docs}（{@code app.docs-enabled}，未设置时生产关闭）与运维端点（约定 §1）的默认值。
+ * {@code /openapi.json}、{@code /docs}（{@code app.docs-enabled}，未设置时生产关闭）、运维端点（约定 §1）与
+ * OpenTelemetry（{@link OpenTelemetryEnvironment}）的默认值。
  */
 public final class PlatformEnvironmentPostProcessor implements EnvironmentPostProcessor, Ordered {
 
@@ -57,6 +58,11 @@ public final class PlatformEnvironmentPostProcessor implements EnvironmentPostPr
             properties.put("spring.autoconfigure.exclude", String.join(",", excludes));
             properties.put("management.health.redis.enabled", "false");
         }
+        properties.putAll(OpenTelemetryEnvironment.overrides(
+                environment,
+                Binder.get(environment)
+                        .bind("app.metrics-exporter", String.class)
+                        .orElse("prometheus")));
         if ("json".equals(environment.getProperty("LOG_FORMAT"))) {
             properties.put("logging.structured.format.console", JsonLogFormatter.class.getName());
         }
@@ -74,6 +80,8 @@ public final class PlatformEnvironmentPostProcessor implements EnvironmentPostPr
                 "production".equals(binder.bind("app.env", String.class).orElse("development"));
         String docs =
                 Boolean.toString(binder.bind("app.docs-enabled", Boolean.class).orElse(!production));
+        String metricsExporter =
+                binder.bind("app.metrics-exporter", String.class).orElse("prometheus");
         Map<String, Object> defaults = new LinkedHashMap<>();
         defaults.put(
                 "spring.messages.basename", hasApplicationMessages(classLoader) ? "messages," + MESSAGES : MESSAGES);
@@ -82,15 +90,20 @@ public final class PlatformEnvironmentPostProcessor implements EnvironmentPostPr
         defaults.put("springdoc.api-docs.enabled", docs);
         defaults.put("scalar.enabled", docs);
         defaults.put("scalar.path", "/docs");
+        defaults.put("sentry.environment", binder.bind("app.env", String.class).orElse("development"));
+        defaults.put("sentry.send-default-pii", "false");
         defaults.put("server.error.include-stacktrace", "never");
         defaults.put("server.error.include-message", "never");
         defaults.put("management.endpoints.web.base-path", "/");
-        defaults.put("management.endpoints.web.exposure.include", "health,prometheus");
+        defaults.put(
+                "management.endpoints.web.exposure.include",
+                "prometheus".equals(metricsExporter) ? "health,prometheus" : "health");
         defaults.put("management.endpoints.web.path-mapping.prometheus", "metrics");
         defaults.put("management.endpoint.health.probes.enabled", "true");
         defaults.put("management.endpoint.health.validate-group-membership", "false");
         defaults.put("management.endpoint.health.group.live.include", "livenessState");
         defaults.put("management.endpoint.health.group.ready.include", "readinessState,db,redis");
+        defaults.putAll(OpenTelemetryEnvironment.defaults(environment, metricsExporter));
         return defaults;
     }
 

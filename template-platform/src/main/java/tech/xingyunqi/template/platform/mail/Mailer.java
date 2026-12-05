@@ -33,7 +33,7 @@ public final class Mailer {
         try {
             MimeMessage mime = sender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(mime, "UTF-8");
-            if (from != null) {
+            if (from != null && !from.isBlank()) {
                 helper.setFrom(from);
             }
             helper.setTo(message.to());

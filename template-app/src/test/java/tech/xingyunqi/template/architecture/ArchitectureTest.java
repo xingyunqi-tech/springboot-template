@@ -1,29 +1,72 @@
 package tech.xingyunqi.template.architecture;
 
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noCodeUnits;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
-import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noMethods;
 import static com.tngtech.archunit.library.GeneralCodingRules.NO_CLASSES_SHOULD_ACCESS_STANDARD_STREAMS;
 import static com.tngtech.archunit.library.GeneralCodingRules.NO_CLASSES_SHOULD_USE_FIELD_INJECTION;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaCodeUnit;
+import com.tngtech.archunit.core.domain.JavaMethod;
+import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
+import com.tngtech.archunit.core.importer.Location;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.conditions.ArchConditions;
+import io.swagger.v3.oas.annotations.Hidden;
+import io.swagger.v3.oas.annotations.Operation;
+import jakarta.annotation.security.PermitAll;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.relational.core.mapping.Table;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
-@AnalyzeClasses(packages = "tech.xingyunqi.template", importOptions = ImportOption.DoNotIncludeTests.class)
+@AnalyzeClasses(
+        packages = ArchitectureTest.ROOT,
+        importOptions = {ImportOption.DoNotIncludeTests.class, ArchitectureTest.ExcludePlatform.class})
 class ArchitectureTest {
 
+    static final String ROOT = "tech.xingyunqi.template";
+    static final String[] IDENTITY = {ROOT + ".auth..", ROOT + ".users..", ROOT + ".sessions..", ROOT + ".rbac.."};
+
+    /** 平台模块由自身的测试约束。 */
+    static final class ExcludePlatform implements ImportOption {
+        @Override
+        public boolean includes(Location location) {
+            return !location.contains("/tech/xingyunqi/template/platform/");
+        }
+    }
+
+    private static final DescribedPredicate<JavaMethod> HANDLER = DescribedPredicate.describe(
+            "request handlers",
+            method -> method.getOwner().isAnnotatedWith(RestController.class)
+                    && method.isMetaAnnotatedWith(RequestMapping.class));
+
     @ArchTest
-    static final ArchRule bannedLibraries =
-            noClasses().should().dependOnClassesThat().resideInAnyPackage("org.dromara..", "cn.hutool..", "cn.dev33..");
+    static final ArchRule bannedLibraries = noClasses()
+            .should()
+            .dependOnClassesThat()
+            .resideInAnyPackage(
+                    "org.dromara..",
+                    "cn.hutool..",
+                    "cn.dev33..",
+                    "com.baomidou..",
+                    "org.mybatis..",
+                    "org.apache.ibatis..");
 
     @ArchTest
     static final ArchRule noFieldInjection = NO_CLASSES_SHOULD_USE_FIELD_INJECTION.allowEmptyShould(true);
@@ -56,39 +99,11 @@ class ArchitectureTest {
             .as("配置只通过 @ConfigurationProperties 读取");
 
     @ArchTest
-    static final ArchRule noTransactionalOnClasses = noClasses()
-            .that()
-            .areNotAnnotations()
-            .should()
-            .beAnnotatedWith(Transactional.class)
-            .orShould()
-            .beAnnotatedWith("jakarta.transaction.Transactional")
-            .as("业务代码只使用 @WriteTransaction");
-
-    @ArchTest
-    static final ArchRule noTransactionalOnMethods = noMethods()
-            .should()
-            .beAnnotatedWith(Transactional.class)
-            .orShould()
-            .beAnnotatedWith("jakarta.transaction.Transactional")
-            .as("业务代码只使用 @WriteTransaction");
-
-    @ArchTest
-    static final ArchRule domainIsPure = noClasses()
-            .that()
-            .resideInAPackage("..domain..")
+    static final ArchRule noJakartaTransactional = noClasses()
             .should()
             .dependOnClassesThat()
-            .resideInAnyPackage(
-                    "com.baomidou..",
-                    "org.apache.ibatis..",
-                    "org.mybatis..",
-                    "org.springframework.web..",
-                    "org.springframework.http..",
-                    "tools.jackson..",
-                    "com.fasterxml.jackson..",
-                    "jakarta.servlet..")
-            .allowEmptyShould(true);
+            .haveFullyQualifiedName("jakarta.transaction.Transactional")
+            .as("事务使用 Spring @Transactional");
 
     @ArchTest
     static final ArchRule webDoesNotUsePersistence = noClasses()
@@ -100,43 +115,93 @@ class ArchitectureTest {
             .allowEmptyShould(true);
 
     @ArchTest
-    static final ArchRule servicesDoNotDependOnWebOrContract = noClasses()
+    static final ArchRule servicesDoNotDependOnWeb = noClasses()
             .that()
-            .resideInAnyPackage("tech.xingyunqi.template.core..", "tech.xingyunqi.template.modules..")
-            .and()
-            .resideOutsideOfPackage("..web..")
+            .resideOutsideOfPackages("..web..", ROOT + ".cli..")
             .should()
             .dependOnClassesThat()
-            .resideInAnyPackage("..web..", "tech.xingyunqi.template.contract..")
+            .resideInAPackage(ROOT + "..web..")
+            .orShould()
+            .dependOnClassesThat()
+            .resideInAnyPackage(
+                    "jakarta.servlet..",
+                    "org.springframework.web.bind..",
+                    "org.springframework.web.context..",
+                    "org.springframework.web.method..",
+                    "org.springframework.web.multipart..",
+                    "org.springframework.web.servlet..",
+                    "org.springframework.http.server..")
+            .as("service 不依赖 web 层；RestClient、UriComponentsBuilder 等客户端工具除外")
             .allowEmptyShould(true);
 
     @ArchTest
-    static final ArchRule contractOnlyUsedByWeb = noClasses()
+    static final ArchRule modulesFreeOfCycles =
+            slices().matching(ROOT + ".(*)..").should().beFreeOfCycles().allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule nonIdentityModulesDoNotDependOnIdentity = noClasses()
             .that()
-            .resideOutsideOfPackages("..web..", "tech.xingyunqi.template.contract..")
+            .resideInAnyPackage(ROOT + ".files..", ROOT + ".audit..", ROOT + ".todos..")
             .should()
             .dependOnClassesThat()
-            .resideInAPackage("tech.xingyunqi.template.contract..")
+            .resideInAnyPackage(IDENTITY)
+            .as("文件、审计、todos 在验证角色下也提供，不依赖身份模块")
             .allowEmptyShould(true);
 
     @ArchTest
-    static final ArchRule contractHasNoBeanValidation = noClasses()
+    static final ArchRule entitiesDeclareTable = classes()
             .that()
-            .resideInAPackage("tech.xingyunqi.template.contract..")
-            .should()
-            .dependOnClassesThat()
-            .resideInAPackage("jakarta.validation..")
+            .resideInAPackage("..persistence..")
+            .and(DescribedPredicate.describe(
+                    "have an @Id field",
+                    (JavaClass type) ->
+                            type.getAllFields().stream().anyMatch(field -> field.isAnnotatedWith(Id.class))))
+            .should(ArchConditions.have(DescribedPredicate.describe(
+                    "@Table with an explicit name",
+                    (JavaClass type) -> type.tryGetAnnotationOfType(Table.class)
+                            .map(table ->
+                                    !table.value().isBlank() || !table.name().isBlank())
+                            .orElse(false))))
+            .as("实体用 @Table 写明复数表名")
             .allowEmptyShould(true);
 
     @ArchTest
-    static final ArchRule coreModulesFreeOfCycles = slices().matching("tech.xingyunqi.template.core.(*)..")
+    static final ArchRule handlersDeclareAuthorization = methods()
+            .that(HANDLER)
             .should()
-            .beFreeOfCycles()
+            .beAnnotatedWith(PermitAll.class)
+            .orShould()
+            .beAnnotatedWith(PreAuthorize.class)
             .allowEmptyShould(true);
 
     @ArchTest
-    static final ArchRule businessModulesFreeOfCycles = slices().matching("tech.xingyunqi.template.modules.(*)..")
-            .should()
-            .beFreeOfCycles()
+    static final ArchRule handlersDeclareOperationId = methods()
+            .that(HANDLER)
+            .should(ArchConditions.have(DescribedPredicate.describe(
+                    "@Operation with operationId, or hidden",
+                    (JavaMethod method) -> method.isAnnotatedWith(Hidden.class)
+                            || method.getOwner().isAnnotatedWith(Hidden.class)
+                            || method.tryGetAnnotationOfType(Operation.class)
+                                    .map(operation -> !operation.operationId().isBlank() || operation.hidden())
+                                    .orElse(false))))
             .allowEmptyShould(true);
+
+    @Test
+    void operationIdsAreUnique() {
+        JavaClasses classes = new ClassFileImporter()
+                .withImportOption(new ImportOption.DoNotIncludeTests())
+                .withImportOption(new ExcludePlatform())
+                .importPackages(ROOT);
+        List<String> ids = new ArrayList<>();
+        for (JavaClass type : classes) {
+            for (JavaMethod method : type.getMethods()) {
+                if (HANDLER.test(method)) {
+                    method.tryGetAnnotationOfType(Operation.class)
+                            .filter(operation -> !operation.operationId().isBlank())
+                            .ifPresent(operation -> ids.add(operation.operationId()));
+                }
+            }
+        }
+        assertThat(ids).doesNotHaveDuplicates();
+    }
 }

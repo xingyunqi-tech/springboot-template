@@ -1,20 +1,12 @@
 app:
-  throttle:
-    enabled: "false"
-  file:
-    local-root: target/test-files
+  service-name: template-test
+  metrics-token: metrics-token-for-tests
   auth:
-    secret: test-access-secret
-    refresh-secret: test-refresh-secret
-    forgot-secret: test-forgot-secret
-    confirm-email-secret: test-confirm-email-secret
+    issuer: https://auth.test
+    audience: template-test
 
 spring:
   datasource:
     hikari:
       maximum-pool-size: 10
       minimum-idle: 1
-
-jobrunr:
-  background-job-server:
-    enabled: false

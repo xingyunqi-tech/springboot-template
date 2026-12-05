@@ -29,6 +29,10 @@ public record PlatformProperties(
         if (!List.of("development", "test", "production").contains(env)) {
             throw new IllegalArgumentException("APP_ENV must be development, test or production; got \"" + env + "\"");
         }
+        if (!List.of("prometheus", "otlp", "none").contains(metricsExporter)) {
+            throw new IllegalArgumentException(
+                    "OTEL_METRICS_EXPORTER must be prometheus, otlp or none; got \"" + metricsExporter + "\"");
+        }
         corsOrigins = corsOrigins.stream()
                 .map(String::strip)
                 .filter(o -> !o.isEmpty())

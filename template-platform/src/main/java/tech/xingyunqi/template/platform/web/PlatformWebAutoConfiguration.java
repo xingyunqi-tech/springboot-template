@@ -3,6 +3,7 @@ package tech.xingyunqi.template.platform.web;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration;
@@ -25,6 +26,7 @@ import tools.jackson.databind.json.JsonMapper;
 @AutoConfiguration(
         after = {PlatformAutoConfiguration.class, JacksonAutoConfiguration.class},
         before = {WebMvcAutoConfiguration.class, ErrorMvcAutoConfiguration.class})
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 public final class PlatformWebAutoConfiguration {
 
     @Bean(name = DispatcherServlet.LOCALE_RESOLVER_BEAN_NAME)

@@ -13,8 +13,10 @@ import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -55,8 +57,6 @@ import tech.xingyunqi.template.platform.web.PlatformWebAutoConfiguration;
                     + "OAuth2ResourceServerWebSecurityAutoConfiguration"
         })
 @EnableConfigurationProperties(AuthProperties.class)
-@EnableWebSecurity
-@EnableMethodSecurity(jsr250Enabled = true)
 public final class PlatformSecurityAutoConfiguration {
 
     public static final List<String> OPERATIONS_PATHS = List.of(MetricsTokenFilter.PATH, "/health", "/health/**");
@@ -109,81 +109,90 @@ public final class PlatformSecurityAutoConfiguration {
         return new PermissionRegistry(contributors.orderedStream().toList());
     }
 
-    @Bean
-    @ConditionalOnMissingBean
-    PublicEndpoints publicEndpoints(
-            @Qualifier("requestMappingHandlerMapping") RequestMappingHandlerMapping requestMappingHandlerMapping) {
-        return new PublicEndpoints(requestMappingHandlerMapping);
-    }
+    /** 过滤器链、公开接口、方法安全与鉴权要求拦截器；只在 Servlet Web 应用中装配。 */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+    @EnableWebSecurity
+    @EnableMethodSecurity(jsr250Enabled = true)
+    static class Web {
 
-    @Bean
-    SmartInitializingSingleton publicEndpointsCheck(PublicEndpoints publicEndpoints) {
-        return publicEndpoints::matchers;
-    }
+        @Bean
+        @ConditionalOnMissingBean
+        PublicEndpoints publicEndpoints(
+                @Qualifier("requestMappingHandlerMapping") RequestMappingHandlerMapping requestMappingHandlerMapping) {
+            return new PublicEndpoints(requestMappingHandlerMapping);
+        }
 
-    @Bean
-    @ConditionalOnMissingBean
-    SecurityErrorHandlers securityErrorHandlers(ErrorWriter errors) {
-        return new SecurityErrorHandlers(errors);
-    }
+        @Bean
+        SmartInitializingSingleton publicEndpointsCheck(PublicEndpoints publicEndpoints) {
+            return publicEndpoints::matchers;
+        }
 
-    @Bean
-    @Order(1)
-    SecurityFilterChain operationsSecurityFilterChain(
-            HttpSecurity http, PlatformProperties properties, ErrorWriter errors) throws Exception {
-        List<RequestMatcher> paths = OPERATIONS_PATHS.stream()
-                .<RequestMatcher>map(
-                        path -> PathPatternRequestMatcher.withDefaults().matcher(path))
-                .toList();
-        return stateless(http)
-                .securityMatcher(new OrRequestMatcher(paths))
-                .authorizeHttpRequests(authorize -> authorize.anyRequest().permitAll())
-                .addFilterBefore(new MetricsTokenFilter(properties.metricsToken(), errors), AuthorizationFilter.class)
-                .build();
-    }
+        @Bean
+        @ConditionalOnMissingBean
+        SecurityErrorHandlers securityErrorHandlers(ErrorWriter errors) {
+            return new SecurityErrorHandlers(errors);
+        }
 
-    @Bean
-    @Order(2)
-    SecurityFilterChain apiSecurityFilterChain(
-            HttpSecurity http,
-            JwtDecoder jwtDecoder,
-            PermissionRegistry permissions,
-            PublicEndpoints publicEndpoints,
-            SecurityErrorHandlers handlers,
-            PlatformProperties properties)
-            throws Exception {
-        return stateless(http)
-                .cors(configurer -> configurer.configurationSource(Cors.source(properties)))
-                .oauth2ResourceServer(resourceServer -> resourceServer
-                        .bearerTokenResolver(new PublicAwareBearerTokenResolver(publicEndpoints))
-                        .authenticationEntryPoint(handlers)
-                        .accessDeniedHandler(handlers)
-                        .jwt(jwt -> jwt.decoder(jwtDecoder)
-                                .jwtAuthenticationConverter(new AccessTokenConverter(permissions))))
-                .exceptionHandling(exceptions ->
-                        exceptions.authenticationEntryPoint(handlers).accessDeniedHandler(handlers))
-                .authorizeHttpRequests(authorize -> authorize.anyRequest().permitAll())
-                .build();
-    }
+        @Bean
+        @Order(1)
+        SecurityFilterChain operationsSecurityFilterChain(
+                HttpSecurity http, PlatformProperties properties, ErrorWriter errors) throws Exception {
+            List<RequestMatcher> paths = OPERATIONS_PATHS.stream()
+                    .<RequestMatcher>map(
+                            path -> PathPatternRequestMatcher.withDefaults().matcher(path))
+                    .toList();
+            return stateless(http)
+                    .securityMatcher(new OrRequestMatcher(paths))
+                    .authorizeHttpRequests(authorize -> authorize.anyRequest().permitAll())
+                    .addFilterBefore(
+                            new MetricsTokenFilter(properties.metricsToken(), errors), AuthorizationFilter.class)
+                    .build();
+        }
 
-    @Bean
-    WebMvcConfigurer platformSecurityWebMvcConfigurer(Clock clock) {
-        return new WebMvcConfigurer() {
-            @Override
-            public void addInterceptors(InterceptorRegistry registry) {
-                registry.addInterceptor(new AuthRequirementsInterceptor(clock))
-                        .order(PlatformWeb.AUTH_REQUIREMENTS_INTERCEPTOR_ORDER);
-            }
-        };
-    }
+        @Bean
+        @Order(2)
+        SecurityFilterChain apiSecurityFilterChain(
+                HttpSecurity http,
+                JwtDecoder jwtDecoder,
+                PermissionRegistry permissions,
+                PublicEndpoints publicEndpoints,
+                SecurityErrorHandlers handlers,
+                PlatformProperties properties)
+                throws Exception {
+            return stateless(http)
+                    .cors(configurer -> configurer.configurationSource(Cors.source(properties)))
+                    .oauth2ResourceServer(resourceServer -> resourceServer
+                            .bearerTokenResolver(new PublicAwareBearerTokenResolver(publicEndpoints))
+                            .authenticationEntryPoint(handlers)
+                            .accessDeniedHandler(handlers)
+                            .jwt(jwt -> jwt.decoder(jwtDecoder)
+                                    .jwtAuthenticationConverter(new AccessTokenConverter(permissions))))
+                    .exceptionHandling(exceptions ->
+                            exceptions.authenticationEntryPoint(handlers).accessDeniedHandler(handlers))
+                    .authorizeHttpRequests(authorize -> authorize.anyRequest().permitAll())
+                    .build();
+        }
 
-    private static HttpSecurity stateless(HttpSecurity http) throws Exception {
-        return http.csrf(AbstractHttpConfigurer::disable)
-                .httpBasic(AbstractHttpConfigurer::disable)
-                .formLogin(AbstractHttpConfigurer::disable)
-                .logout(AbstractHttpConfigurer::disable)
-                .requestCache(AbstractHttpConfigurer::disable)
-                .securityContext(context -> context.requireExplicitSave(true))
-                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
+        @Bean
+        WebMvcConfigurer platformSecurityWebMvcConfigurer(Clock clock) {
+            return new WebMvcConfigurer() {
+                @Override
+                public void addInterceptors(InterceptorRegistry registry) {
+                    registry.addInterceptor(new AuthRequirementsInterceptor(clock))
+                            .order(PlatformWeb.AUTH_REQUIREMENTS_INTERCEPTOR_ORDER);
+                }
+            };
+        }
+
+        private static HttpSecurity stateless(HttpSecurity http) throws Exception {
+            return http.csrf(AbstractHttpConfigurer::disable)
+                    .httpBasic(AbstractHttpConfigurer::disable)
+                    .formLogin(AbstractHttpConfigurer::disable)
+                    .logout(AbstractHttpConfigurer::disable)
+                    .requestCache(AbstractHttpConfigurer::disable)
+                    .securityContext(context -> context.requireExplicitSave(true))
+                    .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
+        }
     }
 }

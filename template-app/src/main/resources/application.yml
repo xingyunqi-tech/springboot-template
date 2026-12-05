@@ -1,105 +1,49 @@
 app:
   env: ${APP_ENV:development}
-  name: ${APP_NAME:app}
-  api-prefix: ${API_PREFIX:api}
-  frontend-domain: ${FRONTEND_DOMAIN:}
-  backend-domain: ${BACKEND_DOMAIN:http://localhost}
-  fallback-language: ${APP_FALLBACK_LANGUAGE:en}
-  swagger-enabled: ${SWAGGER_ENABLED:}
-  trust-proxy: ${TRUST_PROXY:0}
-  throttle:
-    enabled: ${THROTTLE_ENABLED:true}
-    ttl: ${THROTTLE_TTL:60}
-    limit: ${THROTTLE_LIMIT:100}
-  database:
-    connection-timeout-ms: ${DATABASE_CONNECTION_TIMEOUT_MS:10000}
-  schema:
-    owner: ${DB_SCHEMA_OWNER:flyway}
-  metrics:
-    enabled: ${METRICS_ENABLED:true}
-    path: ${METRICS_PATH:metrics}
-    token: ${METRICS_TOKEN:}
-  health:
-    memory-heap-threshold-mb: ${HEALTH_MEMORY_HEAP_THRESHOLD_MB:300}
-  wechat:
-    app-id: ${WECHAT_APP_ID:}
-    app-secret: ${WECHAT_APP_SECRET:}
-    mini-app-id: ${WECHAT_MINI_APP_ID:}
-    mini-app-secret: ${WECHAT_MINI_APP_SECRET:}
-  alipay:
-    app-id: ${ALIPAY_APP_ID:}
-    private-key: ${ALIPAY_PRIVATE_KEY:}
-    gateway: ${ALIPAY_GATEWAY:}
-    sign-type: ${ALIPAY_SIGN_TYPE:RSA2}
-    charset: ${ALIPAY_CHARSET:utf-8}
-    sandbox: ${ALIPAY_SANDBOX:false}
-  sms:
-    access-key-id: ${SMS_ACCESS_KEY_ID:}
-    access-key-secret: ${SMS_ACCESS_KEY_SECRET:}
-    sign-name: ${SMS_SIGN_NAME:}
-    template-code: ${SMS_TEMPLATE_CODE:}
-    code-expires: ${SMS_CODE_EXPIRES:300}
-    code-length: ${SMS_CODE_LENGTH:6}
-    endpoint: ${SMS_ENDPOINT:dysmsapi.aliyuncs.com}
-    mock-mode: ${SMS_MOCK_MODE:false}
-    max-attempts: ${SMS_MAX_ATTEMPTS:5}
-    resend-interval: ${SMS_RESEND_INTERVAL:60}
+  default-locale: ${APP_DEFAULT_LOCALE:zh}
+  service-name: ${OTEL_SERVICE_NAME:}
+  body-limit: ${BODY_LIMIT:1MiB}
+  cors-origins: ${CORS_ORIGINS:}
+  trusted-proxies: ${TRUSTED_PROXIES:0}
+  metrics-token: ${METRICS_TOKEN:}
+  docs-enabled: ${DOCS_ENABLED:}
+  metrics-exporter: ${OTEL_METRICS_EXPORTER:prometheus}
+  auth:
+    issuer: ${AUTH_ISSUER:}
+    audience: ${AUTH_AUDIENCE:}
+    signing-key: ${AUTH_SIGNING_KEY:}
+    verify-keys: ${AUTH_VERIFY_KEYS:}
+    jwks-url: ${AUTH_JWKS_URL:}
+    access-ttl: ${AUTH_ACCESS_TTL:15m}
+    refresh-ttl: ${AUTH_REFRESH_TTL:720h}
+    accept-algs: ${AUTH_ACCEPT_ALGS:EdDSA}
+    password-hash-concurrency: ${PASSWORD_HASH_CONCURRENCY:2}
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    default-rule: ${RATE_LIMIT_DEFAULT:600/1m,100}
+  files:
+    storage: ${FILE_STORAGE:local}
+    local-dir: ${FILES_LOCAL_DIR:files}
+    url-secret: ${FILES_URL_SECRET:}
+    url-ttl: ${FILES_URL_TTL:15m}
+    s3:
+      endpoint: ${S3_ENDPOINT:}
+      region: ${S3_REGION:us-east-1}
+      bucket: ${S3_BUCKET:}
+      access-key-id: ${S3_ACCESS_KEY_ID:}
+      secret-access-key: ${S3_SECRET_ACCESS_KEY:}
+      force-path-style: ${S3_FORCE_PATH_STYLE:true}
   mail:
     host: ${MAIL_HOST:}
     port: ${MAIL_PORT:587}
-    user: ${MAIL_USER:}
+    username: ${MAIL_USERNAME:}
     password: ${MAIL_PASSWORD:}
-    default-email: ${MAIL_DEFAULT_EMAIL:}
-    default-name: ${MAIL_DEFAULT_NAME:}
-    ignore-tls: ${MAIL_IGNORE_TLS:}
-    secure: ${MAIL_SECURE:}
-    require-tls: ${MAIL_REQUIRE_TLS:}
-  file:
-    driver: ${FILE_DRIVER:local}
-    local-root: files
-    access-key-id: ${ACCESS_KEY_ID:}
-    secret-access-key: ${SECRET_ACCESS_KEY:}
-    bucket: ${AWS_DEFAULT_S3_BUCKET:}
-    region: ${AWS_S3_REGION:}
-    endpoint: ${AWS_S3_ENDPOINT:}
-    force-path-style: ${AWS_S3_FORCE_PATH_STYLE:true}
-    max-size:
-      image: ${FILE_IMAGE_MAX_SIZE:}
-      private-image: ${FILE_PRIVATE_IMAGE_MAX_SIZE:}
-      content-image: ${FILE_CONTENT_IMAGE_MAX_SIZE:}
-      audio: ${FILE_AUDIO_MAX_SIZE:}
-      import-file: ${FILE_IMPORT_MAX_SIZE:}
-      export: ${FILE_EXPORT_MAX_SIZE:}
-  seed:
-    admin-email: ${SEED_ADMIN_EMAIL:}
-    admin-password: ${SEED_ADMIN_PASSWORD:}
-  auth:
-    secret: ${AUTH_JWT_SECRET:}
-    expires: ${AUTH_JWT_TOKEN_EXPIRES_IN:15m}
-    refresh-secret: ${AUTH_REFRESH_SECRET:}
-    refresh-expires: ${AUTH_REFRESH_TOKEN_EXPIRES_IN:3650d}
-    forgot-secret: ${AUTH_FORGOT_SECRET:}
-    forgot-expires: ${AUTH_FORGOT_TOKEN_EXPIRES_IN:30m}
-    confirm-email-secret: ${AUTH_CONFIRM_EMAIL_SECRET:}
-    confirm-email-expires: ${AUTH_CONFIRM_EMAIL_TOKEN_EXPIRES_IN:1d}
-    password-hasher: ${PASSWORD_HASHER:argon2id}
-    password-hash-concurrency: ${PASSWORD_HASH_CONCURRENCY:2}
+    tls: ${MAIL_TLS:starttls}
+    from: ${MAIL_FROM:}
 
 spring:
-  autoconfigure:
-    exclude:
-      - org.springframework.boot.webmvc.autoconfigure.error.ErrorMvcAutoConfiguration
   application:
-    name: ${APP_NAME:app}
-  web:
-    resources:
-      add-mappings: false
-  servlet:
-    multipart:
-      enabled: false
-  mvc:
-    problemdetails:
-      enabled: false
+    name: ${OTEL_SERVICE_NAME:}
   main:
     banner-mode: off
   threads:
@@ -107,85 +51,24 @@ spring:
       enabled: true
   lifecycle:
     timeout-per-shutdown-phase: 30s
+  web:
+    resources:
+      add-mappings: false
+  mvc:
+    problemdetails:
+      enabled: false
   datasource:
-    url: jdbc:postgresql://${DATABASE_HOST:localhost}:${DATABASE_PORT:5432}/${DATABASE_NAME:api}
-    username: ${DATABASE_USERNAME:root}
-    password: ${DATABASE_PASSWORD:secret}
     hikari:
-      maximum-pool-size: ${DATABASE_MAX_CONNECTIONS:80}
-      connection-timeout: ${app.database.connection-timeout-ms}
+      maximum-pool-size: ${DATABASE_POOL_SIZE:20}
       connection-init-sql: SET TIME ZONE 'UTC'
-  flyway:
-    enabled: false
-    locations: classpath:db/migration
-  data:
-    redis:
-      host: ${REDIS_HOST:localhost}
-      port: ${REDIS_PORT:6379}
-      password: ${REDIS_PASSWORD:}
-      database: ${REDIS_DB:0}
 
-jobrunr:
-  database:
-    skip-create: true
-  background-job-server:
-    poll-interval-in-seconds: 5
-    worker-count: 5
-    interrupt-jobs-await-duration-on-stop: 20s
-    metrics:
-      enabled: false
-  jobs:
-    metrics:
-      enabled: false
-  dashboard:
-    enabled: false
-  miscellaneous:
-    allow-anonymous-data-usage: false
-
-mybatis-plus:
-  configuration:
-    map-underscore-to-camel-case: false
-    local-cache-scope: statement
-    arg-name-based-constructor-auto-mapping: true
-  global-config:
-    banner: false
+sentry:
+  dsn: ${SENTRY_DSN:}
 
 server:
   port: ${APP_PORT:3000}
   shutdown: graceful
-  error:
-    whitelabel:
-      enabled: false
 
 management:
-  health:
-    jobrunr:
-      enabled: false
-  endpoints:
-    web:
-      exposure:
-        exclude: '*'
-  metrics:
-    tags:
-      app: ${APP_NAME:app}
-  otlp:
-    metrics:
-      export:
-        enabled: false
-  logging:
-    export:
-      otlp:
-        enabled: false
-  tracing:
-    enabled: ${OTEL_ENABLED:false}
-    export:
-      enabled: ${OTEL_ENABLED:false}
-    sampling:
-      probability: 1.0
-  opentelemetry:
-    resource-attributes:
-      service.name: ${APP_NAME:app}
-    tracing:
-      export:
-        otlp:
-          endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318}/v1/traces
+  server:
+    port: ${MANAGEMENT_PORT:}

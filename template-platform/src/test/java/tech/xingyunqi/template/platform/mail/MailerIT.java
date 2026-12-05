@@ -67,4 +67,11 @@ class MailerIT {
         mailer.send(new MailMessage("welcome", "carol@example.com", Locale.ENGLISH, Map.of("name", "Carol")));
         assertThat(greenMail.getReceivedMessages()).isEmpty();
     }
+
+    @Test
+    void sendsWithSessionDefaultSenderWhenFromIsBlank() {
+        Mailer mailer = new Mailer(new MailRenderer(messages), sender(), " ");
+        mailer.send(new MailMessage("welcome", "dave@example.com", Locale.ENGLISH, Map.of("name", "Dave")));
+        assertThat(greenMail.getReceivedMessages()).hasSize(1);
+    }
 }

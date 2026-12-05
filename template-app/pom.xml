@@ -19,79 +19,23 @@
     <dependencies>
         <dependency>
             <groupId>tech.xingyunqi.template</groupId>
-            <artifactId>template-common-core</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>tech.xingyunqi.template</groupId>
-            <artifactId>template-common-json</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>tech.xingyunqi.template</groupId>
-            <artifactId>template-common-web</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>tech.xingyunqi.template</groupId>
-            <artifactId>template-common-redis</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>tech.xingyunqi.template</groupId>
-            <artifactId>template-common-mybatis</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>tech.xingyunqi.template</groupId>
-            <artifactId>template-common-security</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>tech.xingyunqi.template</groupId>
-            <artifactId>template-common-oss</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>tech.xingyunqi.template</groupId>
-            <artifactId>template-common-mail</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>tech.xingyunqi.template</groupId>
-            <artifactId>template-common-observability</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>tech.xingyunqi.template</groupId>
-            <artifactId>template-contract</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>tech.xingyunqi.template</groupId>
-            <artifactId>template-views</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-webmvc</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-actuator</artifactId>
+            <artifactId>template-platform</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-opentelemetry</artifactId>
         </dependency>
         <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-jdbc</artifactId>
+        </dependency>
+        <dependency>
             <groupId>io.sentry</groupId>
             <artifactId>sentry-spring-boot-4-starter</artifactId>
         </dependency>
         <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-jdbc</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.jobrunr</groupId>
-            <artifactId>jobrunr-spring-boot-4-starter</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-data-redis</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.apache.commons</groupId>
-            <artifactId>commons-fileupload2-core</artifactId>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
         </dependency>
         <dependency>
             <groupId>org.postgresql</groupId>
@@ -101,6 +45,11 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-test</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
@@ -119,62 +68,17 @@
             <scope>test</scope>
         </dependency>
         <dependency>
-            <groupId>org.testcontainers</groupId>
-            <artifactId>testcontainers-minio</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>com.icegreen</groupId>
-            <artifactId>greenmail</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
             <groupId>com.tngtech.archunit</groupId>
             <artifactId>archunit-junit5</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>tools.jackson.dataformat</groupId>
-            <artifactId>jackson-dataformat-yaml</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>
 
     <build>
-        <resources>
-            <resource>
-                <directory>src/main/resources</directory>
-            </resource>
-            <resource>
-                <targetPath>openapi</targetPath>
-                <directory>${root.dir}/openapi</directory>
-                <includes>
-                    <include>nestjs-baseline.json</include>
-                    <include>validation.json</include>
-                    <include>nest_handlers.json</include>
-                </includes>
-            </resource>
-            <resource>
-                <targetPath>db</targetPath>
-                <directory>${root.dir}/db</directory>
-                <includes>
-                    <include>nestjs-schema.sql</include>
-                </includes>
-            </resource>
-        </resources>
         <plugins>
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
-            </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-failsafe-plugin</artifactId>
-                <configuration>
-                    <systemPropertyVariables>
-                        <repo.root>${root.dir}</repo.root>
-                    </systemPropertyVariables>
-                </configuration>
             </plugin>
         </plugins>
     </build>

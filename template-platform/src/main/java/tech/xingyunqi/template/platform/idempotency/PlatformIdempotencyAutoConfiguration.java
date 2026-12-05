@@ -4,6 +4,7 @@ import java.time.Clock;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -17,6 +18,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /** 约定 §6 {@code Idempotency-Key}：存储（有 Redis 用 Redis，否则进程内）、过滤器、拦截器与文档中的请求头声明。 */
 @AutoConfiguration(after = PlatformAutoConfiguration.class)
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 public final class PlatformIdempotencyAutoConfiguration {
 
     @Bean

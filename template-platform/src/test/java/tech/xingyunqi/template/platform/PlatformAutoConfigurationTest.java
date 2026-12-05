@@ -149,6 +149,17 @@ class PlatformAutoConfigurationTest extends PlatformWebTest {
     }
 
     @Test
+    void exportsHttpServerDurationWithSemanticConventionLabels() {
+        assertThat(mvc.get().uri("/api/v1/test/ping")).hasStatusOk();
+        assertThat(mvc.get().uri("/metrics").header(HttpHeaders.AUTHORIZATION, "Bearer " + METRICS_TOKEN))
+                .hasStatusOk()
+                .bodyText()
+                .containsPattern("http_server_request_duration_seconds_bucket\\{[^}]*"
+                        + "http_request_method=\"GET\"[^}]*http_response_status_code=\"200\"[^}]*"
+                        + "http_route=\"/api/v1/test/ping\"");
+    }
+
+    @Test
     void ignoresInvalidTokenOnDocumentation() {
         assertThat(mvc.get().uri("/openapi.json").header(HttpHeaders.AUTHORIZATION, "Bearer not-a-jwt"))
                 .hasStatusOk();
