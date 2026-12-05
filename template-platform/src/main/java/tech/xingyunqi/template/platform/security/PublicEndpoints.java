@@ -19,10 +19,14 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 import tech.xingyunqi.template.platform.web.PlatformWeb;
 
 /**
- * 标 {@link PermitAll} 的 handler 路由；这些路由不解析 {@code Authorization}（约定 §5.1）。根包下的 handler 必须标 {@link PermitAll} 或
+ * 标 {@link PermitAll} 的 handler 路由与文档路径；这些路由不解析 {@code Authorization}（约定 §5.1）。根包下的 handler 必须标 {@link PermitAll} 或
  * {@link PreAuthorize}，否则首次使用时失败。
  */
 public final class PublicEndpoints implements RequestMatcher {
+
+    /** {@code /openapi.json} 与 Scalar {@code /docs}（约定 §1）。 */
+    public static final List<String> DOCUMENTATION_PATHS =
+            List.of("/openapi.json", "/openapi.json/**", "/docs", "/docs/**");
 
     private final RequestMappingHandlerMapping mappings;
     private volatile @Nullable List<RequestMatcher> matchers;
@@ -52,6 +56,9 @@ public final class PublicEndpoints implements RequestMatcher {
 
     static List<RequestMatcher> scan(Map<RequestMappingInfo, HandlerMethod> handlers) {
         List<RequestMatcher> matchers = new ArrayList<>();
+        for (String path : DOCUMENTATION_PATHS) {
+            matchers.add(PathPatternRequestMatcher.withDefaults().matcher(path));
+        }
         List<String> unannotated = new ArrayList<>();
         for (Map.Entry<RequestMappingInfo, HandlerMethod> entry : handlers.entrySet()) {
             HandlerMethod handler = entry.getValue();

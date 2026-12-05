@@ -17,11 +17,14 @@ import tech.xingyunqi.template.platform.observability.JsonLogFormatter;
 
 /**
  * 约定 §9 变量到 Spring 配置：{@code DATABASE_URL} → {@code spring.datasource.*}；{@code REDIS_URL} →
- * {@code spring.data.redis.url}，未设置时不装配 Redis；{@code LOG_FORMAT=json} → 结构化控制台日志。
+ * {@code spring.data.redis.url}，未设置时不装配 Redis；{@code LOG_FORMAT=json} → 结构化控制台日志。另以最低优先级提供消息文件、
+ * {@code /openapi.json}、{@code /docs}（{@code app.docs-enabled}，未设置时生产关闭）与运维端点（约定 §1）的默认值。
  */
 public final class PlatformEnvironmentPostProcessor implements EnvironmentPostProcessor, Ordered {
 
     public static final String SOURCE = "platform-environment";
+    public static final String DEFAULTS = "platform-defaults";
+    public static final String MESSAGES = "platform/messages";
     static final Set<String> REDIS_AUTO_CONFIGURATIONS = Set.of(
             "org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration",
             "org.springframework.boot.data.redis.autoconfigure.DataRedisReactiveAutoConfiguration",
@@ -59,6 +62,44 @@ public final class PlatformEnvironmentPostProcessor implements EnvironmentPostPr
         if (!properties.isEmpty()) {
             environment.getPropertySources().addFirst(new MapPropertySource(SOURCE, properties));
         }
+        environment
+                .getPropertySources()
+                .addLast(new MapPropertySource(DEFAULTS, defaults(environment, application.getClassLoader())));
+    }
+
+    static Map<String, Object> defaults(ConfigurableEnvironment environment, ClassLoader classLoader) {
+        Binder binder = Binder.get(environment);
+        boolean production =
+                "production".equals(binder.bind("app.env", String.class).orElse("development"));
+        String docs =
+                Boolean.toString(binder.bind("app.docs-enabled", Boolean.class).orElse(!production));
+        Map<String, Object> defaults = new LinkedHashMap<>();
+        defaults.put(
+                "spring.messages.basename", hasApplicationMessages(classLoader) ? "messages," + MESSAGES : MESSAGES);
+        defaults.put("spring.messages.fallback-to-system-locale", "false");
+        defaults.put("springdoc.api-docs.path", "/openapi.json");
+        defaults.put("springdoc.api-docs.enabled", docs);
+        defaults.put("scalar.enabled", docs);
+        defaults.put("scalar.path", "/docs");
+        defaults.put("server.error.include-stacktrace", "never");
+        defaults.put("server.error.include-message", "never");
+        defaults.put("management.endpoints.web.base-path", "/");
+        defaults.put("management.endpoints.web.exposure.include", "health,prometheus");
+        defaults.put("management.endpoints.web.path-mapping.prometheus", "metrics");
+        defaults.put("management.endpoint.health.probes.enabled", "true");
+        defaults.put("management.endpoint.health.validate-group-membership", "false");
+        defaults.put("management.endpoint.health.group.live.include", "livenessState");
+        defaults.put("management.endpoint.health.group.ready.include", "readinessState,db,redis");
+        return defaults;
+    }
+
+    static boolean hasApplicationMessages(ClassLoader classLoader) {
+        for (String name : List.of("messages.properties", "messages_zh.properties", "messages_en.properties")) {
+            if (classLoader.getResource(name) != null) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override

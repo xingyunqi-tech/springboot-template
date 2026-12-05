@@ -76,8 +76,8 @@ public final class EdDsa {
 
         @Override
         public boolean verify(JWSHeader header, byte[] signingInput, Base64URL signature) throws JOSEException {
-            if (!accepted.contains(header.getAlgorithm())
-                    || !header.getCriticalParams().isEmpty()) {
+            Set<String> critical = header.getCriticalParams();
+            if (!accepted.contains(header.getAlgorithm()) || (critical != null && !critical.isEmpty())) {
                 return false;
             }
             try {

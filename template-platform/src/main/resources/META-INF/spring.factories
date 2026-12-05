@@ -1,2 +1,4 @@
 org.springframework.boot.EnvironmentPostProcessor=\
 tech.xingyunqi.template.platform.config.PlatformEnvironmentPostProcessor
+org.springframework.context.ApplicationContextInitializer=\
+tech.xingyunqi.template.platform.config.PlatformContextInitializer

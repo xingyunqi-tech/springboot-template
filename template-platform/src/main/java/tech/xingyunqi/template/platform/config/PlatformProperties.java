@@ -7,7 +7,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
  * 约定 §9 公共变量：{@code APP_ENV}、{@code APP_DEFAULT_LOCALE}、{@code OTEL_SERVICE_NAME}、{@code BODY_LIMIT}、
- * {@code CORS_ORIGINS}、{@code TRUSTED_PROXIES}、{@code METRICS_TOKEN}、{@code DOCS_ENABLED}。
+ * {@code CORS_ORIGINS}、{@code TRUSTED_PROXIES}、{@code METRICS_TOKEN}、{@code DOCS_ENABLED}（未设置时生产关闭、其余开启）、
+ * {@code OTEL_METRICS_EXPORTER}。
  */
 @ConfigurationProperties("app")
 public record PlatformProperties(
@@ -17,7 +18,9 @@ public record PlatformProperties(
         @DefaultValue("1MiB") String bodyLimit,
         @DefaultValue List<String> corsOrigins,
         @DefaultValue("0") String trustedProxies,
-        @Nullable String metricsToken) {
+        @Nullable String metricsToken,
+        @Nullable Boolean docsEnabled,
+        @DefaultValue("prometheus") String metricsExporter) {
 
     public PlatformProperties {
         if (serviceName == null || serviceName.isBlank()) {

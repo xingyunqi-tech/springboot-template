@@ -1,0 +1,10 @@
+tech.xingyunqi.template.platform.config.PlatformAutoConfiguration
+tech.xingyunqi.template.platform.json.PlatformJsonAutoConfiguration
+tech.xingyunqi.template.platform.web.PlatformWebAutoConfiguration
+tech.xingyunqi.template.platform.security.PlatformSecurityAutoConfiguration
+tech.xingyunqi.template.platform.ratelimit.PlatformRateLimitAutoConfiguration
+tech.xingyunqi.template.platform.idempotency.PlatformIdempotencyAutoConfiguration
+tech.xingyunqi.template.platform.redis.PlatformRedisAutoConfiguration
+tech.xingyunqi.template.platform.observability.PlatformObservabilityAutoConfiguration
+tech.xingyunqi.template.platform.storage.PlatformStorageAutoConfiguration
+tech.xingyunqi.template.platform.mail.PlatformMailAutoConfiguration

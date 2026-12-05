@@ -6,7 +6,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
-/** 约定 §5.1、§9 令牌配置；{@code AUTH_SIGNING_KEY} 与 {@code AUTH_JWKS_URL} 恰好设置一个。 */
+/** 约定 §5.1、§9 令牌配置与 {@code PASSWORD_HASH_CONCURRENCY}；{@code AUTH_SIGNING_KEY} 与 {@code AUTH_JWKS_URL} 恰好设置一个。 */
 @ConfigurationProperties("app.auth")
 public record AuthProperties(
         String issuer,
@@ -16,7 +16,8 @@ public record AuthProperties(
         @Nullable String jwksUrl,
         @DefaultValue("15m") Duration accessTtl,
         @DefaultValue("720h") Duration refreshTtl,
-        @DefaultValue("EdDSA") List<String> acceptAlgs) {
+        @DefaultValue("EdDSA") List<String> acceptAlgs,
+        @DefaultValue("2") int passwordHashConcurrency) {
 
     public static final Duration REVOCATION_GRACE = Duration.ofSeconds(60);
 
