@@ -52,6 +52,10 @@
         </dependency>
         <dependency>
             <groupId>tech.xingyunqi.template</groupId>
+            <artifactId>template-platform</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>tech.xingyunqi.template</groupId>
             <artifactId>template-contract</artifactId>
         </dependency>
         <dependency>

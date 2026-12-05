@@ -8,6 +8,7 @@
 !tools/generator/pom.xml
 !tools/openapi-tools/
 !template-common/
+!template-platform/
 !template-contract/
 !template-views/
 !template-app/

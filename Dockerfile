@@ -16,6 +16,7 @@ COPY template-common/template-common-oss/pom.xml template-common/template-common
 COPY template-common/template-common-redis/pom.xml template-common/template-common-redis/
 COPY template-common/template-common-security/pom.xml template-common/template-common-security/
 COPY template-common/template-common-web/pom.xml template-common/template-common-web/
+COPY template-platform/pom.xml template-platform/
 COPY template-contract/pom.xml template-contract/
 COPY template-views/pom.xml template-views/
 COPY tools/generator/pom.xml tools/generator/
@@ -26,6 +27,7 @@ COPY openapi/ openapi/
 COPY db/nestjs-schema.sql db/
 COPY tools/openapi-tools/ tools/openapi-tools/
 COPY template-common/ template-common/
+COPY template-platform/ template-platform/
 COPY template-views/ template-views/
 COPY template-contract/ template-contract/
 COPY template-app/ template-app/
