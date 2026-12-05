@@ -2,7 +2,9 @@ package tech.xingyunqi.template.sessions.persistence;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.jdbc.repository.query.Modifying;
 import org.springframework.data.jdbc.repository.query.Query;
 import org.springframework.data.repository.ListCrudRepository;
@@ -28,9 +30,18 @@ public interface SessionRepository extends ListCrudRepository<SessionEntity, UUI
             + " AND expires_at > :now AND id <> :keep RETURNING id")
     List<UUID> revokeAllExcept(UUID userId, UUID keep, Instant now);
 
+    /** 锁定未吊销、未过期的会话行。 */
+    @Query("SELECT * FROM sessions WHERE id = :id AND revoked_at IS NULL AND expires_at > :now FOR UPDATE")
+    Optional<SessionEntity> lockActive(UUID id, Instant now);
+
     @Modifying
-    @Query("UPDATE sessions SET last_active_at = :now WHERE id = :id")
-    int touch(UUID id, Instant now);
+    @Query("UPDATE sessions SET last_active_at = :now, ip = :ip, user_agent = COALESCE(:userAgent, user_agent)"
+            + " WHERE id = :id")
+    int touch(UUID id, @Nullable String ip, @Nullable String userAgent, Instant now);
+
+    @Modifying
+    @Query("UPDATE sessions SET revoked_at = :now WHERE id = :id AND revoked_at IS NULL")
+    int revokeById(UUID id, Instant now);
 
     @Modifying
     @Query("DELETE FROM sessions WHERE expires_at < :before")

@@ -19,8 +19,8 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 import tech.xingyunqi.template.platform.web.PlatformWeb;
 
 /**
- * 标 {@link PermitAll} 的 handler 路由与文档路径；这些路由不解析 {@code Authorization}（约定 §5.1）。根包下的 handler 必须标 {@link PermitAll} 或
- * {@link PreAuthorize}，否则首次使用时失败。
+ * 标 {@link PermitAll} 的 handler 路由与文档路径；这些路由不解析 {@code Authorization}（约定 §5.1），另标 {@link OptionalAuthentication}
+ * 的除外。根包下的 handler 必须标 {@link PermitAll} 或 {@link PreAuthorize}，否则首次使用时失败。
  */
 public final class PublicEndpoints implements RequestMatcher {
 
@@ -29,15 +29,28 @@ public final class PublicEndpoints implements RequestMatcher {
             List.of("/openapi.json", "/openapi.json/**", "/docs", "/docs/**");
 
     private final RequestMappingHandlerMapping mappings;
-    private volatile @Nullable List<RequestMatcher> matchers;
+
+    record Scan(List<RequestMatcher> ignoringToken, List<RequestMatcher> optional) {}
+
+    private volatile @Nullable Scan scan;
 
     public PublicEndpoints(RequestMappingHandlerMapping mappings) {
         this.mappings = mappings;
     }
 
+    /** 不解析令牌的路由。 */
     @Override
     public boolean matches(HttpServletRequest request) {
-        for (RequestMatcher matcher : matchers()) {
+        return anyMatches(scan().ignoringToken(), request);
+    }
+
+    /** 标 {@link OptionalAuthentication} 的路由。 */
+    public boolean optional(HttpServletRequest request) {
+        return anyMatches(scan().optional(), request);
+    }
+
+    private static boolean anyMatches(List<RequestMatcher> matchers, HttpServletRequest request) {
+        for (RequestMatcher matcher : matchers) {
             if (matcher.matches(request)) {
                 return true;
             }
@@ -45,17 +58,18 @@ public final class PublicEndpoints implements RequestMatcher {
         return false;
     }
 
-    List<RequestMatcher> matchers() {
-        List<RequestMatcher> current = matchers;
+    Scan scan() {
+        Scan current = scan;
         if (current == null) {
             current = scan(mappings.getHandlerMethods());
-            matchers = current;
+            scan = current;
         }
         return current;
     }
 
-    static List<RequestMatcher> scan(Map<RequestMappingInfo, HandlerMethod> handlers) {
+    static Scan scan(Map<RequestMappingInfo, HandlerMethod> handlers) {
         List<RequestMatcher> matchers = new ArrayList<>();
+        List<RequestMatcher> optional = new ArrayList<>();
         for (String path : DOCUMENTATION_PATHS) {
             matchers.add(PathPatternRequestMatcher.withDefaults().matcher(path));
         }
@@ -69,13 +83,14 @@ public final class PublicEndpoints implements RequestMatcher {
                 }
                 continue;
             }
+            List<RequestMatcher> target = annotated(handler, OptionalAuthentication.class) ? optional : matchers;
             Set<RequestMethod> methods = entry.getKey().getMethodsCondition().getMethods();
             for (String pattern : entry.getKey().getPatternValues()) {
                 if (methods.isEmpty()) {
-                    matchers.add(PathPatternRequestMatcher.withDefaults().matcher(pattern));
+                    target.add(PathPatternRequestMatcher.withDefaults().matcher(pattern));
                 }
                 for (RequestMethod method : methods) {
-                    matchers.add(PathPatternRequestMatcher.withDefaults()
+                    target.add(PathPatternRequestMatcher.withDefaults()
                             .matcher(HttpMethod.valueOf(method.name()), pattern));
                 }
             }
@@ -84,10 +99,10 @@ public final class PublicEndpoints implements RequestMatcher {
             throw new IllegalStateException(
                     "Handlers must be annotated with @PermitAll or @PreAuthorize: " + unannotated);
         }
-        return List.copyOf(matchers);
+        return new Scan(List.copyOf(matchers), List.copyOf(optional));
     }
 
-    private static boolean annotated(HandlerMethod handler, Class<? extends java.lang.annotation.Annotation> type) {
+    static boolean annotated(HandlerMethod handler, Class<? extends java.lang.annotation.Annotation> type) {
         return AnnotatedElementUtils.hasAnnotation(handler.getMethod(), type)
                 || AnnotatedElementUtils.hasAnnotation(handler.getBeanType(), type);
     }

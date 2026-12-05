@@ -18,14 +18,14 @@ import tech.xingyunqi.template.audit.persistence.AuditLogEntity;
 import tech.xingyunqi.template.audit.persistence.AuditLogRepository;
 import tech.xingyunqi.template.auth.persistence.OneTimeTokenEntity;
 import tech.xingyunqi.template.auth.persistence.OneTimeTokenRepository;
-import tech.xingyunqi.template.auth.persistence.UserIdentityEntity;
-import tech.xingyunqi.template.auth.persistence.UserIdentityRepository;
 import tech.xingyunqi.template.sessions.persistence.RefreshTokenEntity;
 import tech.xingyunqi.template.sessions.persistence.RefreshTokenRepository;
 import tech.xingyunqi.template.sessions.persistence.SessionEntity;
 import tech.xingyunqi.template.sessions.persistence.SessionRepository;
 import tech.xingyunqi.template.support.AppTest;
 import tech.xingyunqi.template.users.persistence.UserEntity;
+import tech.xingyunqi.template.users.persistence.UserIdentityEntity;
+import tech.xingyunqi.template.users.persistence.UserIdentityRepository;
 import tech.xingyunqi.template.users.persistence.UserRepository;
 import tech.xingyunqi.template.users.persistence.UserRoleEntity;
 

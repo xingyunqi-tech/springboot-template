@@ -1,4 +1,4 @@
-package tech.xingyunqi.template.auth.persistence;
+package tech.xingyunqi.template.users.persistence;
 
 import java.time.Instant;
 import java.util.UUID;

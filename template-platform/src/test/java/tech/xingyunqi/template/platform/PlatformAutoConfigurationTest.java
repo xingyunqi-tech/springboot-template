@@ -72,6 +72,58 @@ class PlatformAutoConfigurationTest extends PlatformWebTest {
     }
 
     @Test
+    void treatsInvalidTokenAsAnonymousOnOptionalAuthenticationHandler() {
+        UUID userId = UUID.randomUUID();
+        String valid = TestTokens.access(userId, List.of("user"), Instant.now().plus(5, ChronoUnit.MINUTES));
+        String expired =
+                TestTokens.access(userId, List.of("user"), Instant.now().minus(5, ChronoUnit.MINUTES));
+        assertThat(mvc.get().uri("/api/v1/test/optional").header(HttpHeaders.AUTHORIZATION, "Bearer " + valid))
+                .bodyJson()
+                .extractingPath("$.data")
+                .isEqualTo(userId.toString());
+        assertThat(mvc.get().uri("/api/v1/test/optional").header(HttpHeaders.AUTHORIZATION, "Bearer " + expired))
+                .hasStatusOk()
+                .bodyJson()
+                .extractingPath("$.data")
+                .isEqualTo("anonymous");
+        assertThat(mvc.get().uri("/api/v1/test/optional").header(HttpHeaders.AUTHORIZATION, "Bearer not-a-jwt"))
+                .hasStatusOk();
+    }
+
+    @Test
+    void reportsTokenFailureWhenOptionalAuthenticationHandlerRequiresUser() {
+        String expired = TestTokens.access(
+                UUID.randomUUID(), List.of("user"), Instant.now().minus(5, ChronoUnit.MINUTES));
+        assertThat(mvc.get()
+                        .uri("/api/v1/test/optional?require=true")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + expired))
+                .hasStatus(401)
+                .bodyJson()
+                .extractingPath("$.errorKey")
+                .isEqualTo("auth.tokenExpired");
+        assertThat(mvc.get()
+                        .uri("/api/v1/test/optional?require=true")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer not-a-jwt"))
+                .hasStatus(401)
+                .bodyJson()
+                .extractingPath("$.errorKey")
+                .isEqualTo("common.unauthorized");
+        assertThat(mvc.get().uri("/api/v1/test/optional?require=true"))
+                .hasStatus(401)
+                .bodyJson()
+                .extractingPath("$.errorKey")
+                .isEqualTo("common.unauthorized");
+    }
+
+    @Test
+    void documentsOptionalAuthenticationAsAlternativeSecurity() {
+        assertThat(mvc.get().uri("/openapi.json"))
+                .bodyJson()
+                .extractingPath("$.paths['/api/v1/test/optional'].get.security")
+                .isEqualTo(List.of(java.util.Map.of(), java.util.Map.of("bearerAuth", List.of())));
+    }
+
+    @Test
     void enforcesPermissionsAndWritesVoidEnvelope() {
         String user = TestTokens.access(
                 UUID.randomUUID(), List.of("user"), Instant.now().plus(5, ChronoUnit.MINUTES));

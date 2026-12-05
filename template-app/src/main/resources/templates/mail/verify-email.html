@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<p th:text="#{mail.verify-email.intro}">Confirm your email address.</p>
+<p><a th:href="${link}" th:text="#{mail.verify-email.action}">Verify email</a></p>
+<p th:text="#{mail.verify-email.expiry(${hours})}">The link expires in 24 hours.</p>
+</body>
+</html>

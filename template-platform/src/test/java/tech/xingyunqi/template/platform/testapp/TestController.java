@@ -33,6 +33,7 @@ import tech.xingyunqi.template.platform.idempotency.IdempotencyFilter;
 import tech.xingyunqi.template.platform.idempotency.Idempotent;
 import tech.xingyunqi.template.platform.ratelimit.RateLimit;
 import tech.xingyunqi.template.platform.security.CurrentUser;
+import tech.xingyunqi.template.platform.security.OptionalAuthentication;
 import tech.xingyunqi.template.platform.security.RequireRecentLogin;
 import tech.xingyunqi.template.platform.security.RequireVerifiedEmail;
 import tech.xingyunqi.template.platform.web.PageQuery;
@@ -83,6 +84,16 @@ public class TestController {
     @GetMapping("/pages")
     public PageQuery pages(@Valid PageQuery query) {
         return query;
+    }
+
+    @PermitAll
+    @OptionalAuthentication
+    @GetMapping("/optional")
+    public String optional(@RequestParam(defaultValue = "false") boolean require) {
+        if (require) {
+            return CurrentUser.require().id().toString();
+        }
+        return CurrentUser.optional().map(user -> user.id().toString()).orElse("anonymous");
     }
 
     @PreAuthorize("isAuthenticated()")

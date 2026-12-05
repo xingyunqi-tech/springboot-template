@@ -25,6 +25,7 @@ import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springdoc.core.customizers.OperationCustomizer;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.web.method.HandlerMethod;
+import tech.xingyunqi.template.platform.security.OptionalAuthentication;
 
 /**
  * 约定 §1 文档内容：成功响应描述 §2.1 信封，错误响应引用 {@code ErrorResponse}，422 引用 {@code ValidationErrorResponse}，非公开接口声明
@@ -80,7 +81,13 @@ public final class OpenApiDocs implements OpenApiCustomizer, OperationCustomizer
         if (result.isEmpty()) {
             result.addApiResponse("200", envelope(new ApiResponse().description("OK")));
         }
-        if (!isPublic) {
+        boolean optionalAuth = AnnotatedElementUtils.hasAnnotation(handler.getMethod(), OptionalAuthentication.class)
+                || AnnotatedElementUtils.hasAnnotation(handler.getBeanType(), OptionalAuthentication.class);
+        if (optionalAuth) {
+            operation.addSecurityItem(new SecurityRequirement());
+            operation.addSecurityItem(new SecurityRequirement().addList(BEARER));
+            result.addApiResponse("401", error("Unauthorized", ERROR));
+        } else if (!isPublic) {
             operation.addSecurityItem(new SecurityRequirement().addList(BEARER));
             result.addApiResponse("401", error("Unauthorized", ERROR));
             result.addApiResponse("403", error("Forbidden", ERROR));

@@ -125,7 +125,7 @@ public final class PlatformSecurityAutoConfiguration {
 
         @Bean
         SmartInitializingSingleton publicEndpointsCheck(PublicEndpoints publicEndpoints) {
-            return publicEndpoints::matchers;
+            return publicEndpoints::scan;
         }
 
         @Bean
@@ -163,7 +163,7 @@ public final class PlatformSecurityAutoConfiguration {
             return stateless(http)
                     .cors(configurer -> configurer.configurationSource(Cors.source(properties)))
                     .oauth2ResourceServer(resourceServer -> resourceServer
-                            .bearerTokenResolver(new PublicAwareBearerTokenResolver(publicEndpoints))
+                            .bearerTokenResolver(new PublicAwareBearerTokenResolver(publicEndpoints, jwtDecoder))
                             .authenticationEntryPoint(handlers)
                             .accessDeniedHandler(handlers)
                             .jwt(jwt -> jwt.decoder(jwtDecoder)

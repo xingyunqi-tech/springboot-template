@@ -1,6 +1,8 @@
 app:
   service-name: template-test
   metrics-token: metrics-token-for-tests
+  sms:
+    mock: true
   auth:
     issuer: https://auth.test
     audience: template-test
