@@ -28,7 +28,6 @@ import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
-import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
@@ -129,12 +128,6 @@ public final class PlatformSecurityAutoConfiguration {
     }
 
     @Bean
-    @ConditionalOnMissingBean
-    CorsConfigurationSource corsConfigurationSource(PlatformProperties properties) {
-        return Cors.source(properties);
-    }
-
-    @Bean
     @Order(1)
     SecurityFilterChain operationsSecurityFilterChain(
             HttpSecurity http, PlatformProperties properties, ErrorWriter errors) throws Exception {
@@ -157,10 +150,10 @@ public final class PlatformSecurityAutoConfiguration {
             PermissionRegistry permissions,
             PublicEndpoints publicEndpoints,
             SecurityErrorHandlers handlers,
-            CorsConfigurationSource cors)
+            PlatformProperties properties)
             throws Exception {
         return stateless(http)
-                .cors(configurer -> configurer.configurationSource(cors))
+                .cors(configurer -> configurer.configurationSource(Cors.source(properties)))
                 .oauth2ResourceServer(resourceServer -> resourceServer
                         .bearerTokenResolver(new PublicAwareBearerTokenResolver(publicEndpoints))
                         .authenticationEntryPoint(handlers)

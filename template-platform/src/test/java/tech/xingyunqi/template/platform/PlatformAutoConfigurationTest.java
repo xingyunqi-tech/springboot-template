@@ -8,39 +8,17 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.error.ErrorController;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.ApplicationContext;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.web.servlet.assertj.MockMvcTester;
-import tech.xingyunqi.template.platform.testapp.PlatformTestApplication;
+import tech.xingyunqi.template.platform.testapp.PlatformWebTest;
 import tech.xingyunqi.template.platform.testapp.TestTokens;
 import tech.xingyunqi.template.platform.web.ApiResponseAdvice;
 import tech.xingyunqi.template.platform.web.GlobalExceptionHandler;
 
-@SpringBootTest(classes = PlatformTestApplication.class)
-@AutoConfigureMockMvc
-class PlatformAutoConfigurationTest {
-
-    @DynamicPropertySource
-    static void properties(DynamicPropertyRegistry registry) {
-        registry.add("app.service-name", () -> "platform-test");
-        registry.add("app.auth.issuer", () -> TestTokens.ISSUER);
-        registry.add("app.auth.audience", () -> TestTokens.AUDIENCE);
-        registry.add("app.auth.signing-key", () -> TestTokens.PRIVATE_PEM);
-        registry.add("app.metrics-token", () -> METRICS_TOKEN);
-        registry.add("app.mail.host", () -> "");
-    }
-
-    static final String METRICS_TOKEN = "metrics-token-for-tests";
-
-    @Autowired
-    MockMvcTester mvc;
+class PlatformAutoConfigurationTest extends PlatformWebTest {
 
     @Autowired
     ApplicationContext context;
@@ -133,7 +111,12 @@ class PlatformAutoConfigurationTest {
 
     @Test
     void reportsWrongMethodAs405WithAllowHeader() {
-        assertThat(mvc.delete().uri("/api/v1/test/ping")).hasStatus(405).hasHeader(HttpHeaders.ALLOW, "GET");
+        assertThat(mvc.delete().uri("/api/v1/test/ping"))
+                .hasStatus(405)
+                .hasHeader(HttpHeaders.ALLOW, "GET")
+                .bodyJson()
+                .extractingPath("$.errorKey")
+                .isEqualTo("common.methodNotAllowed");
     }
 
     @Test

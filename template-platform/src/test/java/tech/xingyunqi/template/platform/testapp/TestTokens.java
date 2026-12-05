@@ -29,6 +29,11 @@ public final class TestTokens {
     private TestTokens() {}
 
     public static String access(UUID userId, List<String> roles, Instant expiresAt) {
+        return access(userId, roles, expiresAt, Instant.now(), true);
+    }
+
+    public static String access(
+            UUID userId, List<String> roles, Instant expiresAt, Instant authTime, boolean emailVerified) {
         byte[] publicKey = Ed25519Keys.raw(KEYS.getPublic());
         JWTClaimsSet claims = new JWTClaimsSet.Builder()
                 .issuer(ISSUER)
@@ -36,8 +41,8 @@ public final class TestTokens {
                 .subject(userId.toString())
                 .claim("sid", UUID.randomUUID().toString())
                 .claim("roles", roles)
-                .claim("email_verified", true)
-                .claim("auth_time", Instant.now().getEpochSecond())
+                .claim("email_verified", emailVerified)
+                .claim("auth_time", authTime.getEpochSecond())
                 .issueTime(Date.from(expiresAt.minus(15, ChronoUnit.MINUTES)))
                 .expirationTime(Date.from(expiresAt))
                 .build();

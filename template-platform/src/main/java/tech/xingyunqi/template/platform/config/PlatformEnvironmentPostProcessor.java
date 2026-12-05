@@ -12,6 +12,7 @@ import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.core.Ordered;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.MapPropertySource;
+import org.springframework.core.env.PropertySource;
 import org.springframework.util.StringUtils;
 import tech.xingyunqi.template.platform.observability.JsonLogFormatter;
 
@@ -47,7 +48,7 @@ public final class PlatformEnvironmentPostProcessor implements EnvironmentPostPr
         String redisUrl = environment.getProperty("REDIS_URL");
         if (StringUtils.hasText(redisUrl)) {
             properties.put("spring.data.redis.url", redisUrl);
-        } else if (!StringUtils.hasText(environment.getProperty("spring.data.redis.url"))) {
+        } else if (!isConfigured(environment, "spring.data.redis.url")) {
             Set<String> excludes = new LinkedHashSet<>(Binder.get(environment)
                     .bind("spring.autoconfigure.exclude", Bindable.listOf(String.class))
                     .orElse(List.of()));
@@ -91,6 +92,17 @@ public final class PlatformEnvironmentPostProcessor implements EnvironmentPostPr
         defaults.put("management.endpoint.health.group.live.include", "livenessState");
         defaults.put("management.endpoint.health.group.ready.include", "readinessState,db,redis");
         return defaults;
+    }
+
+    /** 取最高优先级来源的原值做非严格占位符解析；无法解析的占位符视为已配置。 */
+    static boolean isConfigured(ConfigurableEnvironment environment, String name) {
+        for (PropertySource<?> source : environment.getPropertySources()) {
+            Object value = source.getProperty(name);
+            if (value != null) {
+                return StringUtils.hasText(environment.resolvePlaceholders(value.toString()));
+            }
+        }
+        return false;
     }
 
     static boolean hasApplicationMessages(ClassLoader classLoader) {

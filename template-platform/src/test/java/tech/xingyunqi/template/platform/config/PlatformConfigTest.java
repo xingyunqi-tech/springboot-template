@@ -84,4 +84,37 @@ class PlatformConfigTest {
             String env, List<String> cors, String metricsToken, String metricsExporter) {
         return new PlatformProperties(env, "zh", "svc", "1MiB", cors, "0", metricsToken, null, metricsExporter);
     }
+
+    private static StandardEnvironment environment(Map<String, Object> properties) {
+        StandardEnvironment environment = new StandardEnvironment();
+        environment.getPropertySources().addFirst(new MapPropertySource("test", properties));
+        return environment;
+    }
+
+    @Test
+    void treatsBlankAndEmptyDefaultPlaceholdersAsUnconfigured() {
+        String name = "spring.data.redis.url";
+        assertThat(PlatformEnvironmentPostProcessor.isConfigured(environment(Map.of()), name))
+                .isFalse();
+        assertThat(PlatformEnvironmentPostProcessor.isConfigured(environment(Map.of(name, "")), name))
+                .isFalse();
+        assertThat(PlatformEnvironmentPostProcessor.isConfigured(
+                        environment(Map.of(name, "${PLATFORM_TEST_UNSET_REDIS_URL:}")), name))
+                .isFalse();
+        assertThat(PlatformEnvironmentPostProcessor.isConfigured(environment(Map.of(name, "redis://x")), name))
+                .isTrue();
+        assertThat(PlatformEnvironmentPostProcessor.isConfigured(
+                        environment(Map.of(name, "${platform.test.unresolvable}")), name))
+                .isTrue();
+    }
+
+    @Test
+    void usesHighestPrecedenceSourceForRedisUrl() {
+        StandardEnvironment environment = environment(Map.of("spring.data.redis.url", "redis://x"));
+        environment
+                .getPropertySources()
+                .addFirst(new MapPropertySource("override", Map.of("spring.data.redis.url", "")));
+        assertThat(PlatformEnvironmentPostProcessor.isConfigured(environment, "spring.data.redis.url"))
+                .isFalse();
+    }
 }
