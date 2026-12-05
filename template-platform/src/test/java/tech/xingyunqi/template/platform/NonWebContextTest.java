@@ -3,6 +3,7 @@ package tech.xingyunqi.template.platform;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
@@ -15,6 +16,7 @@ import tech.xingyunqi.template.platform.testapp.PlatformTestApplication;
 import tech.xingyunqi.template.platform.testapp.TestTokens;
 import tech.xingyunqi.template.platform.web.ErrorWriter;
 
+@ResourceLock(PlatformTestApplication.SPRING_BOOT_LOGGING)
 class NonWebContextTest {
 
     @Test

@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -28,6 +29,7 @@ import tech.xingyunqi.template.platform.testapp.TestContainers;
 import tech.xingyunqi.template.platform.testapp.TestController;
 import tech.xingyunqi.template.platform.testapp.TestTokens;
 
+@ResourceLock(PlatformTestApplication.SPRING_BOOT_LOGGING)
 @SpringBootTest(
         classes = PlatformTestApplication.class,
         properties = "spring.data.redis.url=${platform.test.redis-url}")

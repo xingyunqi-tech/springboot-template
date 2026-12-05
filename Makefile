@@ -113,7 +113,7 @@ test-ci: ## -Pci verify：单元 + ArchUnit + 集成 + 契约，JaCoCo 聚合阈
 	$(MVNW) -Pci verify
 
 .PHONY: migrations
-migrations: ## 临时 Postgres 上 migrate → flyway validate → 结构快照比对 → flyway clean → migrate（需要 Docker 与 uv）
+migrations: ## 临时 Postgres 上按 schema（public / tenant）× 角色（签发 / 验证）执行 migrate → flyway validate → flyway clean → migrate，比对两次结构（需要 Docker）
 	$(MVNW) -q -pl template-app -am -DskipTests package
 	scripts/migrations.sh
 

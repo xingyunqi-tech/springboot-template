@@ -10,7 +10,8 @@ import org.springframework.core.env.MapPropertySource;
 
 /**
  * 每个测试上下文：克隆的独立数据库（{@code DATABASE_URL}）、共用 Redis（{@code REDIS_URL}）与运行时生成的签名密钥。先于配置文件加载执行，
- * {@code test.infrastructure=false} 只能经系统属性或 {@code @SpringBootTest(properties)} 设置。
+ * {@code test.infrastructure=false}、{@code test.database=empty}（空库）与 {@code test.signing-key=false}（验证角色）只能经系统属性、
+ * {@code SpringApplicationBuilder.properties} 或 {@code @SpringBootTest(properties)} 设置。
  */
 public final class TestEnvironment implements EnvironmentPostProcessor, Ordered {
 
@@ -22,9 +23,14 @@ public final class TestEnvironment implements EnvironmentPostProcessor, Ordered 
             return;
         }
         Map<String, Object> properties = new HashMap<>();
-        properties.put("DATABASE_URL", TestInfrastructure.databaseUrl(TestInfrastructure.cloneDatabase()));
+        String database = "empty".equals(environment.getProperty("test.database"))
+                ? TestInfrastructure.createEmptyDatabase()
+                : TestInfrastructure.cloneDatabase();
+        properties.put("DATABASE_URL", TestInfrastructure.databaseUrl(database));
         properties.put("REDIS_URL", TestInfrastructure.redisUrl());
-        properties.put("app.auth.signing-key", TestKeys.PRIVATE_PEM);
+        if (!"false".equals(environment.getProperty("test.signing-key"))) {
+            properties.put("app.auth.signing-key", TestKeys.PRIVATE_PEM);
+        }
         environment.getPropertySources().addFirst(new MapPropertySource("testInfrastructure", properties));
     }
 

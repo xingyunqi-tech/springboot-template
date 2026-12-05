@@ -42,9 +42,27 @@ class AppRoleTest {
     }
 
     @Test
-    void leavesApiEnvironmentUntouched() {
+    void runsApiRoleWithWebServerAndWithoutMigrations() {
         MockEnvironment environment = new MockEnvironment();
         new AppRole.EnvironmentProcessor().postProcessEnvironment(environment, new SpringApplication());
         assertThat(environment.getProperty("spring.main.web-application-type")).isNull();
+        assertThat(environment.getProperty("spring.flyway.enabled")).isNull();
+    }
+
+    @Test
+    void enablesFlywayOnlyForMigrateRole() {
+        for (AppRole role : AppRole.values()) {
+            assertThat(role.overrides(new MockEnvironment()).get("spring.flyway.enabled"))
+                    .isEqualTo(role == AppRole.MIGRATE ? "true" : null);
+        }
+    }
+
+    @Test
+    void includesIdentityMigrationsOnlyWithSigningKey() {
+        assertThat(AppRole.migrationLocations(new MockEnvironment())).isEqualTo(AppRole.COMMON_MIGRATIONS);
+        assertThat(AppRole.migrationLocations(new MockEnvironment().withProperty("app.auth.signing-key", " ")))
+                .isEqualTo(AppRole.COMMON_MIGRATIONS);
+        assertThat(AppRole.migrationLocations(new MockEnvironment().withProperty("app.auth.signing-key", "pem")))
+                .isEqualTo(AppRole.COMMON_MIGRATIONS + "," + AppRole.IDENTITY_MIGRATIONS);
     }
 }
