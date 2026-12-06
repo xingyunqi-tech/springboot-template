@@ -65,11 +65,37 @@ public enum AppRole {
         }
         if (this == MIGRATE) {
             overrides.put("spring.flyway.enabled", "true");
+            overrides.put("jobrunr.database.skip-create", "false");
         }
+        overrides.put("jobrunr.background-job-server.enabled", Boolean.toString(runsJobs(environment)));
         return overrides;
     }
 
-    /** 按 {@code APP_ROLE} 覆盖 Web 类型、连接池与迁移配置。 */
+    /** worker 总是运行任务；api 由 {@code JOBS_IN_PROCESS} 决定，非生产默认运行，生产设为 true 时启动失败。 */
+    boolean runsJobs(Environment environment) {
+        if (this == WORKER) {
+            return true;
+        }
+        if (this != API) {
+            return false;
+        }
+        boolean production = "production".equals(environment.getProperty("app.env"));
+        String inProcess = environment.getProperty("JOBS_IN_PROCESS", "").strip();
+        if (inProcess.isEmpty()) {
+            return !production;
+        }
+        if (!inProcess.equalsIgnoreCase("true") && !inProcess.equalsIgnoreCase("false")) {
+            throw new IllegalStateException("JOBS_IN_PROCESS must be true or false; got \"" + inProcess + "\"");
+        }
+        boolean enabled = Boolean.parseBoolean(inProcess);
+        if (enabled && production) {
+            throw new IllegalStateException(
+                    "JOBS_IN_PROCESS must not be true in production, run jobs with APP_ROLE=worker");
+        }
+        return enabled;
+    }
+
+    /** 按 {@code APP_ROLE} 覆盖 Web 类型、连接池、迁移与任务执行配置。 */
     public static final class EnvironmentProcessor implements EnvironmentPostProcessor {
 
         @Override

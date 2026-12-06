@@ -65,4 +65,44 @@ class AppRoleTest {
         assertThat(AppRole.migrationLocations(new MockEnvironment().withProperty("app.auth.signing-key", "pem")))
                 .isEqualTo(AppRole.COMMON_MIGRATIONS + "," + AppRole.IDENTITY_MIGRATIONS);
     }
+
+    @Test
+    void runsJobsInWorkerAndInNonProductionApiByDefault() {
+        MockEnvironment development = new MockEnvironment();
+        assertThat(AppRole.WORKER.runsJobs(development)).isTrue();
+        assertThat(AppRole.API.runsJobs(development)).isTrue();
+        assertThat(AppRole.MIGRATE.runsJobs(development)).isFalse();
+        assertThat(AppRole.SEED.runsJobs(development)).isFalse();
+        assertThat(AppRole.API.runsJobs(new MockEnvironment().withProperty("JOBS_IN_PROCESS", "false")))
+                .isFalse();
+        MockEnvironment production = new MockEnvironment().withProperty("app.env", "production");
+        assertThat(AppRole.API.runsJobs(production)).isFalse();
+        assertThat(AppRole.WORKER.runsJobs(production)).isTrue();
+    }
+
+    @Test
+    void rejectsJobsInProcessInProduction() {
+        MockEnvironment environment =
+                new MockEnvironment().withProperty("app.env", "production").withProperty("JOBS_IN_PROCESS", "true");
+        assertThatThrownBy(() -> AppRole.API.runsJobs(environment))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("JOBS_IN_PROCESS");
+    }
+
+    @Test
+    void rejectsUnrecognizedJobsInProcessValue() {
+        MockEnvironment environment = new MockEnvironment().withProperty("JOBS_IN_PROCESS", "yes");
+        assertThatThrownBy(() -> AppRole.API.runsJobs(environment))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("JOBS_IN_PROCESS");
+        assertThat(AppRole.API.runsJobs(new MockEnvironment().withProperty("JOBS_IN_PROCESS", "FALSE")))
+                .isFalse();
+    }
+
+    @Test
+    void createsJobTablesOnlyInMigrateRole() {
+        MockEnvironment environment = new MockEnvironment();
+        assertThat(AppRole.MIGRATE.overrides(environment)).containsEntry("jobrunr.database.skip-create", "false");
+        assertThat(AppRole.API.overrides(environment)).doesNotContainKey("jobrunr.database.skip-create");
+    }
 }

@@ -1,4 +1,4 @@
-package tech.xingyunqi.template.mail;
+package tech.xingyunqi.template.jobs;
 
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableAsync;

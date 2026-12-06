@@ -218,6 +218,12 @@ public class SessionService {
         revoker.revokeAfterCommit(sessions.revokeAll(userId, now()));
     }
 
+    /** 删除已过期的会话（refresh 记录随之删除）。 */
+    @Transactional
+    public int deleteExpired() {
+        return sessions.deleteExpiredBefore(now());
+    }
+
     private Instant now() {
         return clock.instant().truncatedTo(ChronoUnit.MICROS);
     }

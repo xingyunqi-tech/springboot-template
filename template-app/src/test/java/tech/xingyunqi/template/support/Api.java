@@ -4,7 +4,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import tools.jackson.databind.JsonNode;
@@ -45,6 +47,10 @@ public final class Api {
         return send(mvc.put().uri(path), body, token);
     }
 
+    public MvcTestResult send(String method, String path, @Nullable Object body, @Nullable String token) {
+        return send(mvc.method(HttpMethod.valueOf(method)).uri(path), body, token);
+    }
+
     public MvcTestResult delete(String path, @Nullable String token) {
         return send(mvc.delete().uri(path), null, token);
     }
@@ -59,6 +65,21 @@ public final class Api {
             request.contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body));
         }
         return request.exchange();
+    }
+
+    public MvcTestResult upload(
+            String purpose, String filename, String contentType, byte[] content, @Nullable String token) {
+        return mvc.post()
+                .uri("/api/v1/files")
+                .multipart()
+                .file(new MockMultipartFile("file", filename, contentType, content))
+                .param("purpose", purpose)
+                .headers(headers -> auth(headers, token))
+                .with(request -> {
+                    request.setRemoteAddr(ip);
+                    return request;
+                })
+                .exchange();
     }
 
     public JsonNode body(MvcTestResult result) {

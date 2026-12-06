@@ -6,7 +6,10 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.flywaydb.core.Flyway;
+import org.jobrunr.storage.sql.common.DatabaseCreator;
+import org.jobrunr.storage.sql.postgres.PostgresStorageProvider;
 import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
@@ -40,6 +43,12 @@ public final class TestInfrastructure {
                     .locations("classpath:db/migration/common", "classpath:db/migration/identity")
                     .load()
                     .migrate();
+            new DatabaseCreator(
+                            new DriverManagerDataSource(
+                                    jdbcUrl(TEMPLATE), current.getUsername(), current.getPassword()),
+                            "public.",
+                            PostgresStorageProvider.class)
+                    .runMigrations();
         }
         return current;
     }

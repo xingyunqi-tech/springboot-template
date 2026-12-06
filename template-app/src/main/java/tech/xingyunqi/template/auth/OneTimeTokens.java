@@ -101,6 +101,11 @@ public class OneTimeTokens {
         }
     }
 
+    @Transactional
+    public int deleteExpired() {
+        return tokens.deleteExpiredBefore(now());
+    }
+
     private Instant now() {
         return clock.instant().truncatedTo(ChronoUnit.MICROS);
     }

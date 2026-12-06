@@ -35,6 +35,9 @@ app:
       force-path-style: ${S3_FORCE_PATH_STYLE:true}
   identity:
     frontend-url: ${APP_FRONTEND_URL:}
+  seed:
+    admin-email: ${SEED_ADMIN_EMAIL:}
+    admin-password: ${SEED_ADMIN_PASSWORD:}
   sms:
     access-key-id: ${SMS_ACCESS_KEY_ID:}
     access-key-secret: ${SMS_ACCESS_KEY_SECRET:}
@@ -73,6 +76,9 @@ spring:
   web:
     resources:
       add-mappings: false
+  servlet:
+    multipart:
+      resolve-lazily: true
   mvc:
     problemdetails:
       enabled: false
@@ -89,12 +95,27 @@ spring:
     create-schemas: true
     out-of-order: true
 
+jobrunr:
+  database:
+    skip-create: true
+    table-prefix: ${DATABASE_SCHEMA:public}.
+  jobs:
+    default-number-of-retries: 3
+  background-job-server:
+    poll-interval-in-seconds: 5
+    worker-count: 4
+    interrupt-jobs-await-duration-on-stop: 20s
+  miscellaneous:
+    allow-anonymous-data-usage: false
+
 sentry:
   dsn: ${SENTRY_DSN:}
 
 server:
   port: ${APP_PORT:3000}
   shutdown: graceful
+  tomcat:
+    max-swallow-size: 16MB
 
 management:
   server:

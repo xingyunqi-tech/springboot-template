@@ -4,7 +4,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 import tech.xingyunqi.template.platform.mail.MailMessage;
 
-/** 邮件在事务提交后异步发送；无事务时直接异步发送。 */
+/** 邮件在事务提交后投递 JobRunr 任务发送；无事务时直接投递。 */
 @Component
 public class MailOutbox {
 

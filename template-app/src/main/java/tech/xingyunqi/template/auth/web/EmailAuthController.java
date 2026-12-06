@@ -24,6 +24,7 @@ import tech.xingyunqi.template.platform.json.Normalize;
 import tech.xingyunqi.template.platform.ratelimit.RateLimit;
 import tech.xingyunqi.template.platform.security.CurrentUser;
 import tech.xingyunqi.template.sessions.web.Clients;
+import tech.xingyunqi.template.users.Passwords;
 
 /** 约定 §11.1 邮箱注册、登录、验证与找回密码。 */
 @RestController

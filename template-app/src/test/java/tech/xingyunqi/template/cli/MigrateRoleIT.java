@@ -15,13 +15,14 @@ import tech.xingyunqi.template.support.TestInfrastructure;
 class MigrateRoleIT {
 
     @Test
-    void migratesCommonAndIdentityTablesIntoConfiguredSchema() {
+    void migratesCommonIdentityAndJobTablesIntoConfiguredSchema() {
         List<String> tables = migrate("DATABASE_SCHEMA=tenant");
         assertThat(tables)
                 .containsExactlyInAnyOrder(
                         "tenant.audit_logs",
                         "tenant.files",
                         "tenant.flyway_schema_history",
+                        "tenant.jobrunr_jobs",
                         "tenant.one_time_tokens",
                         "tenant.refresh_tokens",
                         "tenant.sessions",
@@ -35,7 +36,8 @@ class MigrateRoleIT {
         List<String> tables =
                 migrate("test.signing-key=false", "AUTH_JWKS_URL=https://auth.test/.well-known/jwks.json");
         assertThat(tables)
-                .containsExactlyInAnyOrder("public.audit_logs", "public.files", "public.flyway_schema_history");
+                .containsExactlyInAnyOrder(
+                        "public.audit_logs", "public.files", "public.flyway_schema_history", "public.jobrunr_jobs");
     }
 
     private static List<String> migrate(String... properties) {
@@ -46,7 +48,8 @@ class MigrateRoleIT {
             return context.getBean(JdbcTemplate.class)
                     .queryForList(
                             "SELECT schemaname || '.' || tablename FROM pg_tables"
-                                    + " WHERE schemaname NOT IN ('pg_catalog', 'information_schema')",
+                                    + " WHERE schemaname NOT IN ('pg_catalog', 'information_schema')"
+                                    + " AND (tablename NOT LIKE 'jobrunr%' OR tablename = 'jobrunr_jobs')",
                             String.class);
         }
     }

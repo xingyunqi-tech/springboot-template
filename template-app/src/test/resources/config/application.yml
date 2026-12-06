@@ -3,6 +3,8 @@ app:
   metrics-token: metrics-token-for-tests
   sms:
     mock: true
+  files:
+    local-dir: target/test-files
   auth:
     issuer: https://auth.test
     audience: template-test
