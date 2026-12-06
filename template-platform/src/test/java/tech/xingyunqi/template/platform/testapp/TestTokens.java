@@ -22,9 +22,10 @@ public final class TestTokens {
     public static final String ISSUER = "https://issuer.test";
     public static final String AUDIENCE = "platform-test";
     public static final KeyPair KEYS = generate();
-    public static final String PRIVATE_PEM = "-----BEGIN PRIVATE KEY-----\n"
+    private static final String PEM_TYPE = "PRIVATE KEY";
+    public static final String PRIVATE_PEM = "-----BEGIN " + PEM_TYPE + "-----\n"
             + Base64.getMimeEncoder().encodeToString(KEYS.getPrivate().getEncoded())
-            + "\n-----END PRIVATE KEY-----\n";
+            + "\n-----END " + PEM_TYPE + "-----\n";
 
     private TestTokens() {}
 

@@ -5,15 +5,13 @@ repos:
   - repo: builtin
     hooks:
       - id: check-added-large-files
-        exclude: ^(openapi/|tests/contract/fixtures/)
       - id: check-yaml
         args: [--allow-multiple-documents]
       - id: check-json
       - id: check-xml
       - id: end-of-file-fixer
-        exclude: ^(openapi/|db/|tests/contract/fixtures/|template-app/src/main/resources/mail-templates/|template-common/template-common-mail/src/test/resources/mail-templates/probe\.hbs$|scripts/schema_snapshot\.py$)|\.md$
+        exclude: \.md$
       - id: trailing-whitespace
-        exclude: ^(openapi/|db/|tests/contract/fixtures/|template-app/src/main/resources/mail-templates/|scripts/schema_snapshot\.py$|docs/contract\.md)
 
   - repo: local
     hooks:
@@ -27,7 +25,7 @@ repos:
         name: spotless apply
         entry: scripts/spotless-apply.sh
         language: script
-        files: (\.(java|md|ya?ml|json5|properties|mustache)|pom\.xml|config/.+\.xml|Makefile|\.editorconfig)$
+        files: (\.(java|md|ya?ml|json5|properties)|pom\.xml|config/.+\.xml|Makefile|\.editorconfig)$
 
       - id: typos
         name: typos

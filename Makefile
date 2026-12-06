@@ -82,11 +82,8 @@ e2e-down: ## 停止 ci 组合并删除卷
 	$(E2E_COMPOSE) down -v --remove-orphans
 
 .PHONY: module
-module: ## 按 OpenAPI 标签生成模块骨架（NAME=orders TAG=Orders）：写入 scope.yaml，生成 controller 桩（501）、service、repository
-	@test -n "$(NAME)" && test -n "$(TAG)" || { echo "usage: make module NAME=orders TAG=Orders" >&2; exit 2; }
-	$(MVNW) -q -pl tools/generator -am process-classes -Dmodulegen.skip=false -Dmodulegen.step=scope '-Dmodulegen.name=$(NAME)' '-Dmodulegen.tag=$(TAG)'
-	$(MVNW) -q -pl tools/generator -am process-classes -Dmodulegen.skip=false -Dmodulegen.step=scaffold '-Dmodulegen.name=$(NAME)' '-Dmodulegen.tag=$(TAG)'
-	$(MVNW) -q -pl template-app spotless:apply
+module: ## 生成模块骨架（tools/generator 不在 reactor 内，待 B5 重写后恢复）
+	@echo "tools/generator is not part of the build until it is rewritten (TEMPLATE_PLAN.md B5)" >&2; exit 1
 
 .PHONY: infra
 infra: ## 启动本地 Postgres / Redis / Mailpit（docker compose）

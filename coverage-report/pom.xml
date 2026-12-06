@@ -16,63 +16,11 @@
     <dependencies>
         <dependency>
             <groupId>tech.xingyunqi.template</groupId>
-            <artifactId>template-common-core</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>tech.xingyunqi.template</groupId>
-            <artifactId>template-common-json</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>tech.xingyunqi.template</groupId>
-            <artifactId>template-common-web</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>tech.xingyunqi.template</groupId>
-            <artifactId>template-common-redis</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>tech.xingyunqi.template</groupId>
-            <artifactId>template-common-mybatis</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>tech.xingyunqi.template</groupId>
-            <artifactId>template-common-security</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>tech.xingyunqi.template</groupId>
-            <artifactId>template-common-oss</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>tech.xingyunqi.template</groupId>
-            <artifactId>template-common-mail</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>tech.xingyunqi.template</groupId>
-            <artifactId>template-common-observability</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>tech.xingyunqi.template</groupId>
             <artifactId>template-platform</artifactId>
         </dependency>
         <dependency>
             <groupId>tech.xingyunqi.template</groupId>
-            <artifactId>template-contract</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>tech.xingyunqi.template</groupId>
-            <artifactId>template-views</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>tech.xingyunqi.template</groupId>
             <artifactId>template-app</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>tech.xingyunqi.template</groupId>
-            <artifactId>openapi-tools</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>tech.xingyunqi.template</groupId>
-            <artifactId>generator</artifactId>
         </dependency>
     </dependencies>
 
@@ -90,8 +38,6 @@
                         <phase>verify</phase>
                         <configuration>
                             <excludes>
-                                <exclude>**/contract/api/**</exclude>
-                                <exclude>**/contract/model/**</exclude>
                                 <exclude>**/cli/**</exclude>
                             </excludes>
                         </configuration>

@@ -1,80 +1,70 @@
 # springboot-template
 
-> 本文件面向 AI 助手（`AGENTS.md` 与本文件内容相同）。人类开发者请看 [README.md](README.md)。
+> 本文件面向 AI 助手（`AGENTS.md` 是本文件的符号链接）。人类开发者请看 [README.md](README.md)。
 
 Spring Boot 后端模板。对外行为以《跨语言平台约定》[`docs/platform-conventions.md`](docs/platform-conventions.md)（下称「约定」）为准；改造方案与批次划分见 `TEMPLATE_PLAN.md`（v2），本文件与约定、方案冲突时以约定、方案为准。
-Java 25、Spring Boot 4.1.2、Maven 多模块，包名 `tech.xingyunqi.template`。使用文档在 `docs/`。
+Java 25、Spring Boot 4.1.2、Maven 多模块（`template-platform`、`template-app`、`coverage-report`；`tests/e2e` 在 `-Pe2e`），包名 `tech.xingyunqi.template`。使用文档在 `docs/`。
 
 ## 命令：一律通过 Makefile
 
-|                                  任务                                   |                    命令                     |
-|-----------------------------------------------------------------------|-------------------------------------------|
-| 安装 Git 钩子（prek）                                                       | `make install`                            |
-| 启动本地 Postgres、Redis、Mailpit                                           | `make infra`                              |
-| 迁移 / 种子数据 / 本地启动                                                      | `make migrate` / `make seed` / `make dev` |
-| 按 nestjs tag 生成模块骨架（controller 桩、service、repository，并加入 `scope.yaml`） | `make module NAME=<包名> TAG=<tag>`         |
-| 格式化                                                                   | `make fmt`                                |
-| lint（spotless:check、enforcer、Checkstyle、typos）                        | `make lint`                               |
-| 类型门禁（Error Prone + NullAway）                                          | `make type-check`                         |
-| 单元测试 + ArchUnit                                                       | `make test`                               |
-| 单元 + 集成测试（Testcontainers，需要 Docker）                                   | `make it`                                 |
-| 契约测试                                                                  | `make test-contract`                      |
-| CI 门禁（覆盖率行 ≥80%、分支 ≥70%，测试数量下限）                                       | `make test-ci`                            |
-| E2E（构建镜像，compose 起完整服务栈后黑盒测试）                                         | `make e2e`                                |
-| 迁移校验                                                                  | `make migrations`                         |
-| 本地 CI                                                                 | `make ci`                                 |
+|                       任务                       |                    命令                     |
+|------------------------------------------------|-------------------------------------------|
+| 安装 Git 钩子（prek）                                | `make install`                            |
+| 启动本地 Postgres、Redis、Mailpit                    | `make infra`                              |
+| 迁移 / 种子数据 / 本地启动                               | `make migrate` / `make seed` / `make dev` |
+| 格式化                                            | `make fmt`                                |
+| lint（spotless:check、enforcer、Checkstyle、typos） | `make lint`                               |
+| 类型门禁（Error Prone + NullAway）                   | `make type-check`                         |
+| 单元测试 + ArchUnit                                | `make test`                               |
+| 单元 + 集成测试（Testcontainers，需要 Docker）            | `make it`                                 |
+| 导出 OpenAPI 并覆盖 `openapi/openapi.json` / 比对     | `make openapi` / `make openapi-check`     |
+| CI 门禁（覆盖率行 ≥80%、分支 ≥70%，测试数量下限）                | `make test-ci`                            |
+| E2E（构建镜像，compose 起完整服务栈后黑盒测试）                  | `make e2e`                                |
+| 迁移校验                                           | `make migrations`                         |
+| 本地 CI                                          | `make ci`                                 |
 
-`make check` = spotless:check + 编译 + Checkstyle + 单元测试 + ArchUnit，是 pre-push 钩子。宣称改动完成之前，`make check`、`make it`、`make test-contract` 必须通过；涉及部署形态的改动再跑 `make e2e` 与 `make docker-build`。
+`make check` = spotless:check + 编译 + Checkstyle + 单元测试 + ArchUnit，是 pre-push 钩子。宣称改动完成之前，`make check`、`make it`、`make openapi-check` 必须通过；涉及部署形态的改动再跑 `make e2e` 与 `make docker-build`。`make module`（模块生成器）在 B5 重写前不可用。
 
-`cp .env.example .env` 后可直接 `make infra`、`make migrate`、`make seed`、`make dev`；`.env.example` 的 `AUTH_*_SECRET` 是开发用占位值，生产要求见 `docs/deploy.md`。
+`cp .env.example .env` 后可直接 `make infra`、`make migrate`、`make seed`、`make dev`；`.env.example` 的 `AUTH_SIGNING_KEY` 只用于本地开发，生产要求见 `docs/deploy.md`。测试 JVM 排除应用环境变量（根 `pom.xml` 的 `test.excluded-environment-variables`），`.env` 不影响测试。
 
-## 契约：spec-first
+## OpenAPI：code-first
 
-- 当前 web 层仍是 v1 的 spec-first 实现，方案 B3 切换为 code-first（springdoc）后本节删除。
-- `openapi/nestjs-baseline.json` 是 nestjs `/docs-json` 的原始字节，`GET /docs-json` 原样返回。
-- `openapi/{nestjs-baseline.json,validation.json,nest_handlers.json}`、`db/nestjs-schema.sql`、`scripts/schema_snapshot.py`、`tests/contract/fixtures/validation-cases.json` 是 v1 的 nestjs 产物，只读，B3 删除；本仓库不从 nestjs 或其他仓库同步任何产物。
+- springdoc 从 controller 与 DTO 生成 `/openapi.json`（`DOCS_ENABLED` 控制，未设置时生产关闭），`/docs` 为 Scalar 页面。
+- `openapi/openapi.json` 是导出结果（键排序、2 空格缩进），由 `OpenApiExportIT` 比对；改动接口、DTO 或校验注解后执行 `make openapi` 并一起提交。
 - `docs/platform-conventions.md` 与 fastapi-temp、go-template 逐字节相同，不在本仓库单独修改；需要改动时写进汇报，由协调方统一修改并同步。
-- `openapi/scope.yaml` 列出本期已实现的 operationId（及 `permissions`、`undocumentedOperations`）；`template-contract` 只为它们生成 `*Api` 接口。新增实现时先把 operationId 加进去，再构建、实现。
-- `openapi/codegen-overlay.yaml` 只作用于代码生成输入，不改变对外文档。
-- 需要替换响应形状的 schema 由 `template-contract/pom.xml` 的 `schemaMappings` 映射到 `template-views` 的手写 record。
-- 成功一律 HTTP 200（仅 `uploadFile` 为 201），body 为 `{code: 200, message: "success", data}`，`void` 接口不输出 `data`；生成接口不得带 `@ResponseStatus`。
-- `docs/contract.md` 由 `OpenApiContractIT` 生成（`UPDATE_CONTRACT_DOC=1 make test-contract`），不手改。
+- 成功信封 `{code: 0, message: "ok", data}`，错误信封与错误码见约定 §2；`@RawResponse` 的 handler 不包信封。
 
 ## 分层
 
-|                            位置                            |                                         内容                                          |
-|----------------------------------------------------------|-------------------------------------------------------------------------------------|
-| `template-common/*`                                      | 与业务无关的 starter（core、json、web、redis、mybatis、security、oss、mail、observability），以自动配置注册 |
-| `template-app/.../core/{auth,users,permissions,session}` | 认证、用户、RBAC、会话；`domain/`、`persistence/`、端口接口、service、`web/`                          |
-| `template-app/.../infrastructure/*`                      | throttler、health、metrics、queue、scheduler、audit、accountcleanup、files                 |
-| `template-app/.../integrations/*`                        | mail、sms、wechat、alipay、http                                                         |
-| `template-app/.../modules/*`                             | 通用模块（service + repository 两层）                                                       |
-| `template-app/.../cli`                                   | `AppRole`（`APP_ROLE`：api / worker / migrate / seed）、`Seeder`                        |
+|         位置          |                                                                                                          内容                                                                                                          |
+|---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `template-platform` | 与业务无关的自动配置：`web`（信封、异常、分页、游标、排序）、`error`、`json`、`security`（过滤器链、EdDSA、`PublicEndpoints`、`CurrentUser`、权限码）、`ratelimit`、`redis`、`idempotency`、`identity`（`UserDataCleaner`）、`observability`、`storage`、`mail`、`config` |
+| `template-app`      | 按功能分包：`auth`、`users`、`sessions`、`rbac`、`verification`、`files`、`audit`、`jobs`、`mail`、`kv`、`jdbc`、`integrations`、`cli`（`AppRole`：api / worker / migrate / seed，`Seeder`）                                               |
 
-- controller 实现生成的 `*Api` 接口，只做 DTO ↔ domain 转换，不写业务；`..web..` 不访问 `..persistence..`；service 不依赖 `..web..` 与生成的 DTO；`..domain..` 不依赖 MyBatis、Spring Web、Jackson、Servlet（ArchUnit）。
-- 每个 handler 恰有一个鉴权注解（`@PublicEndpoint`、`@AuthenticatedOnly`、`@OptionalAuth`、`@RefreshTokenAuth`、`@MonitoringToken`），缺失时启动失败；需要权限时加 `@PermissionsGuarded` + `@RequirePermissions` / `@RequireAnyPermission`，并与 `scope.yaml` 的 `permissions` 一致。
-- 请求 DTO 的校验由 `ClassValidatorEngine` 按 `openapi/validation.json` 执行，不用 Bean Validation 注解。
+- 每个功能包内：`web/`（controller、请求 / 响应 DTO）→ 包根（service、领域 record、事件）→ `persistence/`（Spring Data JDBC 实体与仓库、`JdbcClient` 查询）。
+- `web` 不访问 `persistence`；service 不依赖 `web`、Servlet、分页 / 游标等 web 类型；功能包之间无环；`files`、`audit` 不依赖身份模块（auth、users、sessions、rbac）；实体用 `@Table` 写明复数表名（ArchUnit）。
+- 每个 handler 有 `@Operation(operationId)`（全局唯一）；公开接口标 `@PermitAll`，可选登录再加 `@OptionalAuthentication`，其余标 `@PreAuthorize`（权限码与 `PermissionRegistry` 一致）；需要近期登录加 `@RequireRecentLogin`。
+- 请求 DTO 用 Bean Validation 注解；校验错误按约定 §2.3 映射。
 - 配置只通过 `@ConfigurationProperties` record 读取，`application.yml` 只写 `${ENV:default}`，不分 profile 文件。
-- Mapper 用注解 SQL（`@Select` 等），表名与 camelCase 列名加双引号（`"user"`、`"firstName"`）。
+- 迁移在 `db/migration/common`（所有角色）与 `db/migration/identity`（签发角色）。
 
 ## 架构决策
 
-- 不用 Spring Security 过滤器链、Sa-Token、JJWT：自写 jsonwebtoken 兼容的 HS256 签发 / HS256-512 校验（nestjs 的短密钥也能互认），鉴权在 Spring MVC `HandlerInterceptor` 中按注解执行；`spring-security-crypto` 只用于 argon2id / bcrypt。
-- spec-first 而非 springdoc：`/docs-json` 输出基线原文（含本期未实现的接口，请求返回 404 信封）。
-- 事务用 `@WriteTransaction`：成功提交，4xx（`HttpStatusException`）提交后再抛出，其它异常回滚；提交后副作用用 `AfterCommit`。
-- 虚拟线程：连接池即数据库并发上限，同一请求持有连接时不得再申请第二个（不用 `REQUIRES_NEW`）；外部 HTTP 调用不放在事务内；密码哈希在事务外并受 `PASSWORD_HASH_CONCURRENCY` 限制。
-- 队列与定时任务用 JobRunr（Postgres，`jobrunr` schema）；生产任务只在 `APP_ROLE=worker` 执行。
-- 迁移由一次性 `APP_ROLE=migrate` 执行，api / worker 不跑 Flyway。
-- Redis 键与 nestjs 逐字相同，不加前缀；限流为 GCRA，键带 `:gcra` 后缀。
-- 镜像不写 Dockerfile `HEALTHCHECK`（worker / migrate 共用镜像且无端口），健康检查只配在 compose 的 api 服务（`java -cp /app/probe HealthProbe <url>`）。
+- 认证：Spring Security 过滤器链 + `oauth2ResourceServer`，EdDSA（Ed25519）签发与校验，access 令牌带吊销检查；方法级授权用 `@PermitAll` / `@PreAuthorize`；设置 `AUTH_SIGNING_KEY` 为签发角色，`AUTH_JWKS_URL` 为验证角色。
+- 持久层：Spring Data JDBC + `JdbcClient`；唯一性检查在事务级 advisory lock 下执行。
+- 事务：service 写方法 `@Transactional`；密码哈希、外部 HTTP 调用不在事务内（`TransactionOperations` 拆分）；提交后副作用用 `@Async @TransactionalEventListener(AFTER_COMMIT)` 投递。
+- 虚拟线程：连接池即数据库并发上限，同一线程持有连接时不再申请第二个（不用 `REQUIRES_NEW`）。
+- 队列与定时任务用 JobRunr（表前缀 `<DATABASE_SCHEMA>.`）；任务在 worker 执行，非生产 api 默认进程内执行（`JOBS_IN_PROCESS`）；任务参数只放 id 与少量值，敏感值加密后入参。
+- 迁移由一次性 `APP_ROLE=migrate` 执行（含 JobRunr 建表），api / worker 不跑 Flyway。
+- 镜像不写 Dockerfile `HEALTHCHECK`（worker / migrate 共用镜像且无端口），健康检查只配在 compose 的 api 服务（`java -cp /app/probe HealthProbe <url>`，探测 `/health/ready`）。
 
 ## 禁止事项
 
-- 手改 nestjs 产物（见「契约」一节）、`docs/platform-conventions.md`、`docs/contract.md`、生成代码（`template-contract/target`）。
-- 新增基线之外的端点；按 spec 的响应码设置 HTTP 状态（基线标 201 的 `createUser` 实际返回 200）。
-- 直接使用 `@Transactional`；在 service 内捕获数据访问异常后改抛 `HttpStatusException`。
+- 手改 `docs/platform-conventions.md`、`openapi/openapi.json`（只由 `make openapi` 生成）。
+- 新增约定之外的对外接口；OpenAPI 变更不同时提交 `openapi/openapi.json`。
+- 使用 `jakarta.transaction.Transactional`；在 service 内捕获数据访问异常后吞掉或改写为业务错误。
 - 字段注入、`@Value` 注入、`System.getenv`、`System.out` / `System.err`。
-- 引入 Hutool、Sa-Token、`org.dromara` 依赖（enforcer 与 ArchUnit 双重禁止）。
+- 引入 Hutool、Sa-Token、MyBatis / MyBatis-Plus、`org.dromara` 依赖（enforcer 与 ArchUnit 双重禁止）。
 - 测试中跳过 Testcontainers（不用 `disabledWithoutDocker`）；用外层事务包裹依赖提交语义的测试。
 - 为让 CI 通过而降低 JaCoCo 阈值或 `ci/test-floor.properties` 下限；随被测代码一起删除的测试除外，此时按删除后的实际数量重设下限，并在汇报与提交说明中列出删除的测试类。
 

@@ -6,21 +6,7 @@ COPY mvnw pom.xml ./
 COPY .mvn/ .mvn/
 COPY coverage-report/pom.xml coverage-report/
 COPY template-app/pom.xml template-app/
-COPY template-common/pom.xml template-common/
-COPY template-common/template-common-core/pom.xml template-common/template-common-core/
-COPY template-common/template-common-json/pom.xml template-common/template-common-json/
-COPY template-common/template-common-mail/pom.xml template-common/template-common-mail/
-COPY template-common/template-common-mybatis/pom.xml template-common/template-common-mybatis/
-COPY template-common/template-common-observability/pom.xml template-common/template-common-observability/
-COPY template-common/template-common-oss/pom.xml template-common/template-common-oss/
-COPY template-common/template-common-redis/pom.xml template-common/template-common-redis/
-COPY template-common/template-common-security/pom.xml template-common/template-common-security/
-COPY template-common/template-common-web/pom.xml template-common/template-common-web/
 COPY template-platform/pom.xml template-platform/
-COPY template-contract/pom.xml template-contract/
-COPY template-views/pom.xml template-views/
-COPY tools/generator/pom.xml tools/generator/
-COPY tools/openapi-tools/pom.xml tools/openapi-tools/
 RUN --mount=type=cache,target=/root/.m2 \
     ./mvnw -B -pl template-app -am dependency:go-offline -DexcludeGroupIds=tech.xingyunqi.template
 COPY template-platform/ template-platform/

@@ -19,10 +19,3 @@ indent_style = tab
 
 [*.cmd]
 end_of_line = crlf
-
-[openapi/*.json]
-insert_final_newline = false
-trim_trailing_whitespace = false
-
-[template-app/src/main/resources/mail-templates/*.hbs]
-insert_final_newline = false
