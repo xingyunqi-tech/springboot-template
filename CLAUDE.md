@@ -92,4 +92,4 @@ Checkstyle（`config/checkstyle/checkstyle.xml`）检查注释中的变更历史
 - push 同理，且比 commit 更严：没听到"推 / push"就不要推。
 - 通过 Agent 派发的子任务同样受本规则约束，派发时必须把本规则原文写进提示词。
 
-提交信息为 conventional commits（类型同 nestjs commitlint，标题 ≤72 字符），由 commit-msg 钩子检查。
+提交信息为 conventional commits（类型 feat、fix、docs、style、refactor、perf、test、build、ci、chore、revert，标题 ≤72 字符），由 commit-msg 钩子检查。

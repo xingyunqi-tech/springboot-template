@@ -564,7 +564,7 @@ B3 是不可再拆的切换批：web 层、持久层、认证、环境变量与�
 | 3 | OTel 接入 | `spring-boot-starter-opentelemetry` + 环境变量映射；备选 OTel Java agent（原生读取全部 `OTEL_*`，但增加镜像体积与启动参数） |
 | 4 | 是否提供 S3 预签名直传扩展接口 | 不提供；需要时作为可选模块加回 |
 | 5 | 跨语言黑盒一致性测试是否共享 | 先在各仓库内实现；稳定后评估抽到 monorepo 共用的 HTTP 用例 |
-| 6 | JDK 25 AOT cache | B6 压测时评估启动时间收益再决定是否写入 Dockerfile |
+| 6 | JDK 25 AOT cache | 已评估：启动快约 1.5 s（23%），不写入 Dockerfile，数据与理由见 [docs/benchmark.md](docs/benchmark.md#jdk-25-aot-cache-评估) |
 
 ---
 

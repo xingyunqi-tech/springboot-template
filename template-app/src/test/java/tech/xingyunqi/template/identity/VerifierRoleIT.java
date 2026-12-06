@@ -34,6 +34,7 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
 import tech.xingyunqi.template.TemplateApplication;
 import tech.xingyunqi.template.cli.AppRole;
+import tech.xingyunqi.template.mail.MailOutbox;
 import tech.xingyunqi.template.platform.identity.UserDeletedHandler;
 import tech.xingyunqi.template.platform.security.Ed25519Keys;
 import tech.xingyunqi.template.platform.security.EdDsa;
@@ -212,6 +213,7 @@ class VerifierRoleIT {
                 .filter(type -> IDENTITY_PACKAGES.stream().anyMatch(type::startsWith))
                 .toList();
         assertThat(identityBeans).isEmpty();
+        assertThat(verifier.getBeanNamesForType(MailOutbox.class)).isEmpty();
     }
 
     @Test

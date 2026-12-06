@@ -1,6 +1,6 @@
 # 清理 GHCR 与 TCR 个人版旧镜像：deploy.yml 成功后调用、每周一 03:00（北京时间）定时、手动（dry_run 只打印）
 #
-# GHCR 保留 latest 及最近 2 个带 tag 的镜像并删除无 tag 的镜像；TCR 保留 latest 指向的镜像及其余最近推送的镜像共 2 个
+# GHCR 保留 latest 及最近 2 个带 tag 的镜像并删除无 tag 的镜像，包尚不存在时跳过；TCR 保留 latest 指向的镜像及其余最近推送的镜像共 2 个
 # TCR 需要 Secrets TENCENTCLOUD_SECRET_ID / TENCENTCLOUD_SECRET_KEY 与 Variables TENCENT_TCR_NAMESPACE、TENCENT_TCR_REGION（默认 ap-guangzhou），未配置时跳过
 
 name: Cleanup Registry
@@ -40,7 +40,28 @@ jobs:
     permissions:
       packages: write
     steps:
+      - name: Check package
+        id: check
+        run: |
+          set -euo pipefail
+          for scope in orgs users; do
+            if status=$(gh api "/${scope}/${OWNER}/packages/container/${IMAGE_BASENAME}" --silent 2>&1); then
+              echo "enabled=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if [[ "$status" != *"HTTP 404"* ]]; then
+              echo "::error::查询 GHCR 包失败: $status"
+              exit 1
+            fi
+          done
+          echo "::notice::GHCR 上还没有 ${OWNER}/${IMAGE_BASENAME}，跳过 GHCR 清理"
+          echo "enabled=false" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+
       - name: Delete old images
+        if: steps.check.outputs.enabled == 'true'
         uses: dataaxiom/ghcr-cleanup-action@d52806a0dc70b430571a37da1fde39733ffd640f # v1.2.2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}

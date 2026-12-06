@@ -40,8 +40,8 @@ public interface UserRepository extends ListCrudRepository<UserEntity, UUID> {
     @Query("SELECT count(*) FROM pg_advisory_xact_lock(hashtextextended(:key, 0))")
     long lock(String key);
 
-    @Modifying
     /** 参数为 null 的字段保持不变。 */
+    @Modifying
     @Query("UPDATE users SET display_name = COALESCE(:displayName, display_name),"
             + " avatar_file_id = COALESCE(:avatarFileId, avatar_file_id), updated_at = :now, version = version + 1"
             + " WHERE id = :id AND deleted_at IS NULL")

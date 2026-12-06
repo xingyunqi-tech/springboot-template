@@ -75,14 +75,15 @@ RequestIdFilter → AccessLogFilter → BodyLimitFilter
 
 约定 §10。由配置决定，同一镜像：
 
-|                |                    签发角色                    |                         验证角色                          |
-|----------------|--------------------------------------------|-------------------------------------------------------|
-| 配置             | `AUTH_SIGNING_KEY`                         | `AUTH_JWKS_URL`（指向签发服务的 `/.well-known/jwks.json`）     |
-| 令牌             | 签发与校验；本地公钥集（含 `AUTH_VERIFY_KEYS` 轮换中的旧公钥）  | 只校验；远程 JWKS 缓存 5 分钟，未知 `kid` 触发刷新，每 30 秒最多请求两次，超时 3 秒 |
-| 身份接口           | `auth`、`users`、`sessions`、`rbac` 的接口与 bean | 不装配                                                   |
-| 迁移             | `common` + `identity`                      | `common`                                              |
-| 吊销检查           | 读写 `auth:revoked:sid:{sid}`                | 只读，需与签发服务共用 Redis                                     |
-| `user.deleted` | 清理任务结束后发布（默认实现写日志，部署时替换传输）                 | `UserDeletedHandler.handle` 调用本服务的 `UserDataCleaner`  |
+|                |                             签发角色                             |                         验证角色                          |
+|----------------|--------------------------------------------------------------|-------------------------------------------------------|
+| 配置             | `AUTH_SIGNING_KEY`                                           | `AUTH_JWKS_URL`（指向签发服务的 `/.well-known/jwks.json`）     |
+| 令牌             | 签发与校验；本地公钥集（含 `AUTH_VERIFY_KEYS` 轮换中的旧公钥）                    | 只校验；远程 JWKS 缓存 5 分钟，未知 `kid` 触发刷新，每 30 秒最多请求两次，超时 3 秒 |
+| 身份接口           | `auth`、`users`、`sessions`、`rbac` 的接口与 bean                   | 不装配                                                   |
+| 迁移             | `common` + `identity`                                        | `common`                                              |
+| 吊销检查           | 读写 `auth:revoked:sid:{sid}`                                  | 只读，需与签发服务共用 Redis                                     |
+| 邮件             | `MailOutbox` 经 JobRunr 投递（任务参数用由 `AUTH_SIGNING_KEY` 派生的密钥加密） | 不装配 `MailOutbox`，依赖它的 bean 启动失败                       |
+| `user.deleted` | 清理任务结束后发布（默认实现写日志，部署时替换传输）                                   | `UserDeletedHandler.handle` 调用本服务的 `UserDataCleaner`  |
 
 验证角色取不到 JWK 集时：5 分钟内成功取到过则把未知 `kid` 视为无效令牌（401），否则 503 `common.serviceUnavailable`。
 
