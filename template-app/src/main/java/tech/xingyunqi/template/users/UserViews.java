@@ -8,11 +8,13 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 import tech.xingyunqi.template.files.FileService;
+import tech.xingyunqi.template.platform.config.ConditionalOnText;
 import tech.xingyunqi.template.platform.security.Role;
 import tech.xingyunqi.template.users.persistence.UserEntity;
 
 /** 约定 §11.4 {@code User}：{@code avatarUrl} 为头像文件的签名地址。 */
 @Component
+@ConditionalOnText("app.auth.signing-key")
 class UserViews {
 
     static final String ACTIVE = "active";

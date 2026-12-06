@@ -48,8 +48,8 @@ public final class PublicAwareBearerTokenResolver implements BearerTokenResolver
         }
     }
 
-    private static AppException failure(JwtException error) {
-        if (SecurityErrorHandlers.causedBy(error, RevocationCheckUnavailableException.class)) {
+    static AppException failure(JwtException error) {
+        if (SecurityErrorHandlers.unavailable(error)) {
             return AppException.retryAfter(ErrorCode.SERVICE_UNAVAILABLE, 1);
         }
         return new AppException(

@@ -11,7 +11,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.oauth2.jwt.BadJwtException;
 import org.springframework.security.oauth2.jwt.Jwt;
+import tech.xingyunqi.template.platform.error.ErrorCode;
 import tech.xingyunqi.template.platform.security.password.PasswordHashing;
 
 class SecurityUnitTest {
@@ -48,6 +50,20 @@ class SecurityUnitTest {
         assertThat(authentication.getAuthorities())
                 .extracting(Object::toString)
                 .contains("ROLE_admin", "user:read", "audit:read");
+    }
+
+    @Test
+    void mapsOptionalAuthenticationFailuresToErrorCodes() {
+        assertThat(PublicAwareBearerTokenResolver.failure(new KeySetUnavailableException(new IllegalStateException()))
+                        .errorCode())
+                .isEqualTo(ErrorCode.SERVICE_UNAVAILABLE);
+        assertThat(PublicAwareBearerTokenResolver.failure(
+                                new RevocationCheckUnavailableException(new IllegalStateException()))
+                        .retryAfterSeconds())
+                .isEqualTo(1L);
+        assertThat(PublicAwareBearerTokenResolver.failure(new BadJwtException("bad"))
+                        .errorCode())
+                .isEqualTo(ErrorCode.UNAUTHORIZED);
     }
 
     @Test

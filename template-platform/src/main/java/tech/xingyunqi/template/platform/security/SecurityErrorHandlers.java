@@ -16,7 +16,7 @@ import tech.xingyunqi.template.platform.error.AppException;
 import tech.xingyunqi.template.platform.error.ErrorCode;
 import tech.xingyunqi.template.platform.web.ErrorWriter;
 
-/** 约定 §2.2 的 401 / 403：{@code WWW-Authenticate}、过期为 {@code auth.tokenExpired}、吊销检查不可用为 503。 */
+/** 约定 §2.2 的 401 / 403：{@code WWW-Authenticate}、过期为 {@code auth.tokenExpired}、吊销检查或 JWK 集不可用为 503。 */
 public final class SecurityErrorHandlers implements AuthenticationEntryPoint, AccessDeniedHandler {
 
     private final ErrorWriter errors;
@@ -28,7 +28,7 @@ public final class SecurityErrorHandlers implements AuthenticationEntryPoint, Ac
     @Override
     public void commence(HttpServletRequest request, HttpServletResponse response, AuthenticationException error)
             throws IOException {
-        if (causedBy(error, RevocationCheckUnavailableException.class)) {
+        if (unavailable(error)) {
             errors.write(request, response, AppException.retryAfter(ErrorCode.SERVICE_UNAVAILABLE, 1));
             return;
         }
@@ -57,6 +57,12 @@ public final class SecurityErrorHandlers implements AuthenticationEntryPoint, Ac
             }
         }
         return false;
+    }
+
+    /** 吊销检查或 JWK 集不可用，应输出 503。 */
+    static boolean unavailable(Throwable error) {
+        return causedBy(error, RevocationCheckUnavailableException.class)
+                || causedBy(error, KeySetUnavailableException.class);
     }
 
     static boolean causedBy(Throwable error, Class<? extends Throwable> type) {

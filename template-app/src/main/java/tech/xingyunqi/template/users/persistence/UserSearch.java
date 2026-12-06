@@ -7,9 +7,11 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import tech.xingyunqi.template.platform.config.ConditionalOnText;
 
 /** 约定 §11.3 {@code listUsers}：按条件分页查询未删除用户的 id。 */
 @Component
+@ConditionalOnText("app.auth.signing-key")
 public class UserSearch {
 
     /** 筛选条件；{@code orderBy} 为已校验的列与方向。 */

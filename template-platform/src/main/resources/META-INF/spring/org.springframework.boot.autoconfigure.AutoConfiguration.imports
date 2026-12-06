@@ -8,3 +8,4 @@ tech.xingyunqi.template.platform.redis.PlatformRedisAutoConfiguration
 tech.xingyunqi.template.platform.observability.PlatformObservabilityAutoConfiguration
 tech.xingyunqi.template.platform.storage.PlatformStorageAutoConfiguration
 tech.xingyunqi.template.platform.mail.PlatformMailAutoConfiguration
+tech.xingyunqi.template.platform.identity.PlatformIdentityAutoConfiguration

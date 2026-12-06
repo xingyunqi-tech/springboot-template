@@ -6,11 +6,13 @@ import java.util.Objects;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Service;
+import tech.xingyunqi.template.platform.config.ConditionalOnText;
 import tech.xingyunqi.template.platform.security.PermissionRegistry;
 import tech.xingyunqi.template.platform.security.Role;
 
 /** 约定 §11.3 {@code listRoles} / {@code listPermissions}：本服务的角色与权限码。 */
 @Service
+@ConditionalOnText("app.auth.signing-key")
 public class RoleCatalog {
 
     /** 约定 §11.4 {@code Role}。 */
