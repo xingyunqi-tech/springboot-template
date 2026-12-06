@@ -1,6 +1,5 @@
 import http from 'k6/http';
 import { check, fail } from 'k6';
-import crypto from 'k6/crypto';
 
 const BASE_URL = __ENV.BASE_URL;
 const ENDPOINT = __ENV.ENDPOINT;
@@ -9,8 +8,8 @@ const WARMUP_S = Number(__ENV.WARMUP_S || 10);
 const DURATION_S = Number(__ENV.DURATION_S || 30);
 const SUMMARY_FILE = __ENV.SUMMARY_FILE || '/out/summary.json';
 
-const PASSWORD = crypto.md5('Secret00', 'hex');
-const USER = 'john.doe@example.com';
+const PASSWORD = 'Secret00';
+const USER = 'user@example.com';
 const ADMIN = 'admin@example.com';
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
@@ -35,33 +34,50 @@ export const options = {
   },
 };
 
-function login(email) {
-  const res = http.post(
+function clientIp() {
+  const n = Math.floor(Math.random() * 0xffffff);
+  return `10.${(n >> 16) & 0xff}.${(n >> 8) & 0xff}.${n & 0xff}`;
+}
+
+function login(email, tags) {
+  return http.post(
     `${BASE_URL}/api/v1/auth/email/login`,
     JSON.stringify({ email, password: PASSWORD }),
-    { headers: JSON_HEADERS, tags: { phase: 'setup' } },
+    { headers: { ...JSON_HEADERS, 'X-Forwarded-For': clientIp() }, tags },
   );
+}
+
+function token(email) {
+  const res = login(email, { phase: 'setup' });
   if (res.status !== 200) {
     fail(`login ${email}: ${res.status} ${res.body}`);
   }
-  return res.json('data');
+  return res.json('data.accessToken');
 }
 
 export function setup() {
   const data = { startedAt: Date.now() };
-  if (ENDPOINT === 'refresh') {
-    data.refreshTokens = Array.from({ length: VUS }, () => login(USER).refreshToken);
-  } else if (ENDPOINT === 'me') {
-    data.token = login(USER).token;
+  if (ENDPOINT === 'me' || ENDPOINT === 'todos') {
+    data.token = token(USER);
   } else if (ENDPOINT === 'users') {
-    data.token = login(ADMIN).token;
+    data.token = token(ADMIN);
   } else if (ENDPOINT !== 'login') {
     fail(`unknown ENDPOINT: ${ENDPOINT}`);
   }
+  if (ENDPOINT === 'todos') {
+    for (let i = 0; i < 20; i++) {
+      const res = http.post(
+        `${BASE_URL}/api/v1/todos`,
+        JSON.stringify({ title: `bench ${i}` }),
+        { headers: { ...JSON_HEADERS, Authorization: `Bearer ${data.token}` }, tags: { phase: 'setup' } },
+      );
+      if (res.status !== 201) {
+        fail(`create todo: ${res.status} ${res.body}`);
+      }
+    }
+  }
   return data;
 }
-
-let refreshToken;
 
 function phase(data) {
   return Date.now() - data.startedAt < WARMUP_S * 1000 ? 'warmup' : 'main';
@@ -75,23 +91,13 @@ export default function (data) {
   const tags = { phase: phase(data), endpoint: ENDPOINT };
   let res;
   if (ENDPOINT === 'login') {
-    res = http.post(
-      `${BASE_URL}/api/v1/auth/email/login`,
-      JSON.stringify({ email: USER, password: PASSWORD }),
-      { headers: JSON_HEADERS, tags },
-    );
-  } else if (ENDPOINT === 'refresh') {
-    if (refreshToken === undefined) {
-      refreshToken = data.refreshTokens[__VU - 1];
-    }
-    res = http.post(`${BASE_URL}/api/v1/auth/refresh`, null, bearer(refreshToken, tags));
-    if (res.status === 200) {
-      refreshToken = res.json('data.refreshToken');
-    }
+    res = login(USER, tags);
   } else if (ENDPOINT === 'me') {
-    res = http.get(`${BASE_URL}/api/v1/auth/me`, bearer(data.token, tags));
+    res = http.get(`${BASE_URL}/api/v1/me`, bearer(data.token, tags));
+  } else if (ENDPOINT === 'users') {
+    res = http.get(`${BASE_URL}/api/v1/users?pageSize=10`, bearer(data.token, tags));
   } else {
-    res = http.get(`${BASE_URL}/api/v1/users?limit=10`, bearer(data.token, tags));
+    res = http.get(`${BASE_URL}/api/v1/todos?pageSize=10`, bearer(data.token, tags));
   }
   check(res, { 'status is 200': (r) => r.status === 200 }, tags);
 }

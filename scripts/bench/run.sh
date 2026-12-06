@@ -13,7 +13,7 @@ K6_IMAGE="${K6_IMAGE:-grafana/k6:2.3.0}"
 SPRING_PROJECT=bench-springboot
 METRICS_TOKEN=ci_metrics_token_0123456789abcdef
 VU_LEVELS="${VU_LEVELS:-10 50}"
-ENDPOINTS="${ENDPOINTS:-login refresh me users}"
+ENDPOINTS="${ENDPOINTS:-login me users todos}"
 API_CPUS="${API_CPUS:-2}"
 API_MEM="${API_MEM:-1g}"
 WORK_DIR="${WORK_DIR:-${TMPDIR:-/tmp}/springboot-bench}"
@@ -28,7 +28,7 @@ x-image: &image
   pull_policy: never
 
 x-bench-env: &bench-env
-  THROTTLE_ENABLED: 'false'
+  RATE_LIMIT_ENABLED: 'false'
 
 services:
   mailpit:
@@ -66,7 +66,7 @@ wait_ready() {
       echo "$project: api 未在运行" >&2
       return 1
     fi
-    if docker run --rm --network "${project}_default" --entrypoint wget "$K6_IMAGE" -q -O /dev/null http://api:3000/api/v1/health/live 2>/dev/null; then
+    if docker run --rm --network "${project}_default" --entrypoint wget "$K6_IMAGE" -q -O /dev/null http://api:3000/health/live 2>/dev/null; then
       return 0
     fi
     sleep 2
@@ -96,14 +96,14 @@ sample_stats() {
   done
 }
 
-# 每秒一行：JVM 已用堆 MiB、/api/v1/health/live 状态码
+# 每秒一行：JVM 已用堆 MiB、/health/live 状态码
 sample_jvm() {
   local base="$1" file="$2"
   while :; do
     local heap live
     heap="$(curl -sf -H "Authorization: Bearer $METRICS_TOKEN" "$base/metrics" \
       | awk '/^jvm_memory_used_bytes\{.*area="heap"/ { s += $NF } END { printf "%.1f", s / 1048576 }')" || heap=-
-    live="$(curl -s -o /dev/null -w '%{http_code}' "$base/api/v1/health/live")" || live=-
+    live="$(curl -s -o /dev/null -w '%{http_code}' "$base/health/live")" || live=-
     echo "$heap $live" >> "$file"
     sleep 1
   done

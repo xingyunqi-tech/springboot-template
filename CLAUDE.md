@@ -40,7 +40,7 @@ Java 25、Spring Boot 4.1.2、Maven 多模块（`template-platform`、`template-
 |         位置          |                                                                                                          内容                                                                                                          |
 |---------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `template-platform` | 与业务无关的自动配置：`web`（信封、异常、分页、游标、排序）、`error`、`json`、`security`（过滤器链、EdDSA、`PublicEndpoints`、`CurrentUser`、权限码）、`ratelimit`、`redis`、`idempotency`、`identity`（`UserDataCleaner`）、`observability`、`storage`、`mail`、`config` |
-| `template-app`      | 按功能分包：`auth`、`users`、`sessions`、`rbac`、`verification`、`files`、`audit`、`jobs`、`mail`、`kv`、`jdbc`、`integrations`、`cli`（`AppRole`：api / worker / migrate / seed，`Seeder`）                                               |
+| `template-app`      | 按功能分包：`auth`、`users`、`sessions`、`rbac`、`verification`、`files`、`audit`、`jobs`、`mail`、`kv`、`jdbc`、`integrations`、`todos`（CRUD 示例）、`cli`（`AppRole`：api / worker / migrate / seed，`Seeder`）                              |
 
 - 每个功能包内：`web/`（controller、请求 / 响应 DTO）→ 包根（service、领域 record、事件）→ `persistence/`（Spring Data JDBC 实体与仓库、`JdbcClient` 查询）。
 - 每个功能包在 `persistence/` 下声明自己的 `@EnableJdbcRepositories`（`*Repositories`），身份模块（auth、users、sessions、rbac）的 bean 与仓库只在签发角色装配。
