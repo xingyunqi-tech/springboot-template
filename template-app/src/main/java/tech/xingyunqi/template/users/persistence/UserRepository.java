@@ -8,13 +8,18 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.data.jdbc.repository.query.Modifying;
 import org.springframework.data.jdbc.repository.query.Query;
 import org.springframework.data.repository.ListCrudRepository;
+import org.springframework.transaction.annotation.Transactional;
 
+/** 返回 {@link UserEntity} 的查询在事务内执行，加载 {@code roles} 复用同一连接。 */
 public interface UserRepository extends ListCrudRepository<UserEntity, UUID> {
 
+    @Transactional(readOnly = true)
     Optional<UserEntity> findByIdAndDeletedAtIsNull(UUID id);
 
+    @Transactional(readOnly = true)
     Optional<UserEntity> findByEmailAndDeletedAtIsNull(String email);
 
+    @Transactional(readOnly = true)
     Optional<UserEntity> findByPhoneAndDeletedAtIsNull(String phone);
 
     boolean existsByEmailAndDeletedAtIsNull(String email);

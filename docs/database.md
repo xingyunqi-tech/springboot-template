@@ -31,6 +31,7 @@ PostgreSQL 18（需要 `uuidv7()`）。数据类型与时间格式见约定 §4�
 - 主键 `uuid DEFAULT uuidv7()`，时间列 `timestamptz`，应用写入时截断到微秒
 - 非身份表的 `owner_id` / `actor_id` 不建指向 `users` 的外键：验证角色没有 `users` 表，用户数据由 `UserDataCleaner` 清理
 - 实体用 Spring Data JDBC（`@Table` 写明复数表名），复杂查询用 `JdbcClient`；唯一性检查在事务级 advisory lock 下执行
+- 返回带 `@MappedCollection` 聚合（如 `UserEntity` 的 `roles`）的仓库方法标 `@Transactional`（ArchUnit），子集合在同一连接上加载
 
 ## 迁移
 

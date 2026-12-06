@@ -26,12 +26,17 @@ import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.annotation.security.PermitAll;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.relational.core.mapping.MappedCollection;
 import org.springframework.data.relational.core.mapping.Table;
+import org.springframework.data.repository.Repository;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -164,6 +169,30 @@ class ArchitectureTest {
                             .orElse(false))))
             .as("实体用 @Table 写明复数表名")
             .allowEmptyShould(true);
+
+    private static final DescribedPredicate<JavaMethod> LOADS_AGGREGATE_WITH_COLLECTIONS = DescribedPredicate.describe(
+            "repository methods returning aggregates with entity collections",
+            method -> method.getOwner().isAssignableTo(Repository.class)
+                    && method.getReturnType().getAllInvolvedRawTypes().stream()
+                            .anyMatch(ArchitectureTest::hasEntityCollection));
+
+    /** 事务外加载子集合会为同一线程申请第二个连接。 */
+    @ArchTest
+    static final ArchRule aggregateReadsRunInTransactions = methods()
+            .that(LOADS_AGGREGATE_WITH_COLLECTIONS)
+            .should(ArchConditions.have(DescribedPredicate.describe(
+                    "@Transactional on the method or its repository",
+                    method -> method.isAnnotatedWith(Transactional.class)
+                            || method.getOwner().isAnnotatedWith(Transactional.class))));
+
+    static boolean hasEntityCollection(JavaClass type) {
+        return type.getAllFields().stream()
+                .anyMatch(field -> field.isAnnotatedWith(MappedCollection.class)
+                        || ((field.getRawType().isAssignableTo(Collection.class)
+                                        || field.getRawType().isAssignableTo(Map.class))
+                                && field.getType().getAllInvolvedRawTypes().stream()
+                                        .anyMatch(element -> element.isAnnotatedWith(Table.class))));
+    }
 
     @ArchTest
     static final ArchRule handlersDeclareAuthorization = methods()

@@ -35,7 +35,7 @@
 
 - `web` 不访问 `persistence`；service 不依赖 web、Servlet 与分页 / 游标类型
 - 功能包之间无环；`files`、`audit`、`todos` 不依赖身份模块
-- 实体用 `@Table` 写明复数表名；handler 都有全局唯一的 `@Operation(operationId)` 与 `@PermitAll` / `@PreAuthorize`
+- 实体用 `@Table` 写明复数表名；返回带 `@MappedCollection` 聚合的仓库方法标 `@Transactional`；handler 都有全局唯一的 `@Operation(operationId)` 与 `@PermitAll` / `@PreAuthorize`
 - 禁止 MyBatis、Hutool、Sa-Token、`org.dromara`、`jakarta.transaction.Transactional`、字段注入、`@Value`、`System.getenv`、标准输出
 
 |       包        |                   内容                    |

@@ -55,7 +55,7 @@ Java 25、Spring Boot 4.1.2、Maven 多模块（`template-platform`、`template-
 - 认证：Spring Security 过滤器链 + `oauth2ResourceServer`，EdDSA（Ed25519）签发与校验，access 令牌带吊销检查；方法级授权用 `@PermitAll` / `@PreAuthorize`；设置 `AUTH_SIGNING_KEY` 为签发角色，`AUTH_JWKS_URL` 为验证角色。
 - 持久层：Spring Data JDBC + `JdbcClient`；唯一性检查在事务级 advisory lock 下执行。
 - 事务：service 写方法 `@Transactional`；密码哈希、外部 HTTP 调用不在事务内（`TransactionOperations` 拆分）；提交后副作用用 `@Async @TransactionalEventListener(AFTER_COMMIT)` 投递。
-- 虚拟线程：连接池即数据库并发上限，同一线程持有连接时不再申请第二个（不用 `REQUIRES_NEW`）。
+- 虚拟线程：连接池即数据库并发上限，同一线程持有连接时不再申请第二个（不用 `REQUIRES_NEW`；返回带 `@MappedCollection` 聚合的仓库方法标 `@Transactional`，ArchUnit 检查）。
 - 队列与定时任务用 JobRunr（表前缀 `<DATABASE_SCHEMA>.`）；任务在 worker 执行，非生产 api 默认进程内执行（`JOBS_IN_PROCESS`）；任务参数只放 id 与少量值，敏感值加密后入参。
 - 迁移由一次性 `APP_ROLE=migrate` 执行（含 JobRunr 建表），api / worker 不跑 Flyway。
 - 镜像不写 Dockerfile `HEALTHCHECK`（worker / migrate 共用镜像且无端口），健康检查只配在 compose 的 api 服务（`java -cp /app/probe HealthProbe <url>`，探测 `/health/ready`）。
