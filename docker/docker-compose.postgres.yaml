@@ -3,11 +3,7 @@
 # 用法：叠加在 docker-compose.base.yaml 之上
 
 x-postgres-env: &postgres-env
-  DATABASE_HOST: postgres
-  DATABASE_PORT: '5432'
-  DATABASE_USERNAME: ${DATABASE_USERNAME:-root}
-  DATABASE_PASSWORD: ${DATABASE_PASSWORD:-secret}
-  DATABASE_NAME: ${DATABASE_NAME:-api}
+  DATABASE_URL: postgresql://${DATABASE_USERNAME:-root}:${DATABASE_PASSWORD:-secret}@postgres:5432/${DATABASE_NAME:-api}?sslmode=disable
 
 services:
   postgres:

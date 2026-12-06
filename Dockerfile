@@ -23,13 +23,7 @@ COPY tools/generator/pom.xml tools/generator/
 COPY tools/openapi-tools/pom.xml tools/openapi-tools/
 RUN --mount=type=cache,target=/root/.m2 \
     ./mvnw -B -pl template-app -am dependency:go-offline -DexcludeGroupIds=tech.xingyunqi.template
-COPY openapi/ openapi/
-COPY db/nestjs-schema.sql db/
-COPY tools/openapi-tools/ tools/openapi-tools/
-COPY template-common/ template-common/
 COPY template-platform/ template-platform/
-COPY template-views/ template-views/
-COPY template-contract/ template-contract/
 COPY template-app/ template-app/
 RUN --mount=type=cache,target=/root/.m2 \
     ./mvnw -B -pl template-app -am -DskipTests -Dcheckstyle.skip -Djacoco.skip package \
@@ -67,8 +61,7 @@ COPY --from=extract /extract/layers/snapshot-dependencies/ ./
 COPY --from=extract /extract/layers/application/ ./
 COPY --from=builder /out/probe/ probe/
 RUN install -d -o app -g app /app/files
-ENV APP_PORT=3000 \
-    HEALTH_MEMORY_HEAP_THRESHOLD_MB=500
+ENV APP_PORT=3000
 EXPOSE 3000
 USER 10001:10001
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=60", "-XX:+UseZGC", "-Duser.timezone=UTC", "org.springframework.boot.loader.launch.JarLauncher"]

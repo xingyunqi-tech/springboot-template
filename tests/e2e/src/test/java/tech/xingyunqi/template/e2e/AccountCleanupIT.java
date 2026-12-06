@@ -16,21 +16,21 @@ class AccountCleanupIT {
     @Test
     void deletedAccountFilesAreRemovedByWorker() {
         String email = E2e.uniqueEmail("cleanup");
-        api.registerConfirmed(email);
-        String token =
-                api.login(email, E2e.PASSWORD, "e2e-cleanup").path("token").asString();
+        api.registerVerified(email);
+        String token = api.login(email, E2e.PASSWORD, "e2e-cleanup")
+                .path("accessToken")
+                .asString();
 
-        E2e.Response uploaded = api.upload("image", token, "cleanup.png", "image/png", PNG);
+        E2e.Response uploaded = api.upload("avatar", token, "cleanup.png", "image/png", PNG);
         assertThat(uploaded.status()).as(uploaded.text()).isEqualTo(201);
-        String path = uploaded.data().path("file").path("path").asString();
-        String download = "/api/v1/files/" + path.substring(path.lastIndexOf('/') + 1);
-        assertThat(api.get(download).status()).isEqualTo(200);
+        String url = uploaded.data().path("url").asString();
+        String content = url.substring(url.indexOf("/api/v1/"));
+        assertThat(api.get(content).status()).isEqualTo(200);
 
-        E2e.Response deleted =
-                api.json("DELETE", "/api/v1/auth/me", bearer(token), Map.of("oldPassword", E2e.PASSWORD));
-        assertThat(deleted.status()).as(deleted.text()).isEqualTo(200);
-        assertThat(api.get("/api/v1/auth/me", bearer(token)).status()).isEqualTo(401);
+        E2e.Response deleted = api.json("DELETE", "/api/v1/me", bearer(token), Map.of());
+        assertThat(deleted.status()).as(deleted.text()).isEqualTo(202);
+        assertThat(api.get("/api/v1/me", bearer(token)).status()).isEqualTo(401);
 
-        E2e.poll("file cleanup of " + email, () -> api.get(download).status() == 404);
+        E2e.poll("file cleanup of " + email, () -> api.get(content).status() == 404);
     }
 }

@@ -1,4 +1,4 @@
-# 代码质量检查：lint、workflow-lint、type-check、test、migrations、contract、security、build、image-scan、e2e
+# 代码质量检查：lint、workflow-lint、type-check、test、openapi、migrations、security、build、image-scan、e2e
 # 每个 job 调用与本地相同的 Makefile 目标
 
 name: Check
@@ -115,8 +115,8 @@ jobs:
 
       - run: make migrations
 
-  contract:
-    name: Contract
+  openapi:
+    name: OpenAPI
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -130,7 +130,7 @@ jobs:
           java-version: '25'
           cache: maven
 
-      - run: make test-contract
+      - run: make openapi-check
 
   security:
     name: Security
@@ -203,7 +203,7 @@ jobs:
     name: E2E (PostgreSQL)
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    needs: [lint, type-check, test, build, migrations, workflow-lint, security]
+    needs: [lint, type-check, test, openapi, build, migrations, workflow-lint, security]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

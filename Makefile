@@ -35,7 +35,7 @@ dev: ## 本地启动 api（读取 .env；端口 APP_PORT，默认 3000；依赖 
 	$(DEV_RUN)
 
 .PHONY: migrate
-migrate: ## Flyway 迁移 + JobRunr 建表后退出（读取 .env；DB_SCHEMA_OWNER=external 时不跑 Flyway，只校验表结构）
+migrate: ## Flyway 迁移 + JobRunr 建表后退出（读取 .env）
 	APP_ROLE=migrate $(DEV_RUN)
 
 .PHONY: seed
@@ -58,9 +58,15 @@ test: ## 单元测试（含 ArchUnit）
 it: ## 单元 + 集成测试（Testcontainers，需要 Docker）+ 聚合覆盖率
 	$(MVNW) verify
 
-.PHONY: test-contract
-test-contract: ## 契约测试：/docs-json、handler 覆盖、校验执行器 4516 条 oracle 用例（UPDATE_CONTRACT_DOC=1 重新生成 docs/contract.md）
-	$(MVNW) verify -Dgroups=contract -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false
+OPENAPI_IT := $(MVNW) -pl template-app -am verify -Dtest=none -Dit.test=OpenApiExportIT -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false -Djacoco.skip
+
+.PHONY: openapi
+openapi: ## 导出 /openapi.json（键排序、缩进）并覆盖 openapi/openapi.json（需要 Docker）
+	$(OPENAPI_IT) -Dopenapi.update=true
+
+.PHONY: openapi-check
+openapi-check: ## 导出 /openapi.json 并与 openapi/openapi.json 比对（需要 Docker）
+	$(OPENAPI_IT)
 
 .PHONY: test-e2e
 test-e2e: ## E2E 测试（APP_URL，默认 http://localhost:3000；MAILPIT_URL，默认 http://localhost:8025）
@@ -109,7 +115,7 @@ type-check: ## javac + Error Prone + NullAway（main 与 test 源码，-Pci）
 	$(MVNW) -Pci test-compile
 
 .PHONY: test-ci
-test-ci: ## -Pci verify：单元 + ArchUnit + 集成 + 契约，JaCoCo 聚合阈值（行 ≥ 80%、分支 ≥ 70%）与测试数量下限（ci/test-floor.properties）
+test-ci: ## -Pci verify：单元 + ArchUnit + 集成，JaCoCo 聚合阈值（行 ≥ 80%、分支 ≥ 70%）与测试数量下限（ci/test-floor.properties）
 	$(MVNW) -Pci verify
 
 .PHONY: migrations
@@ -145,7 +151,7 @@ e2e: ## e2e-up → test-e2e → e2e-down
 	$(MAKE) e2e-down
 
 .PHONY: ci
-ci: lint hadolint workflow-lint type-check test-ci migrations test-contract security build image-scan e2e ## 本地运行 check.yml 中的全部 job
+ci: lint hadolint workflow-lint type-check test-ci openapi-check migrations security build image-scan e2e ## 本地运行 check.yml 中的全部 job
 
 .PHONY: clean
 clean: ## 清理构建产物

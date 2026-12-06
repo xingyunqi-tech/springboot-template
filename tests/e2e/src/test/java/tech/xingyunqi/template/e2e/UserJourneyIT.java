@@ -19,36 +19,36 @@ class UserJourneyIT {
     private final E2e api = new E2e();
 
     @Test
-    void registerConfirmLoginRefreshSessionsPasswordUploadLogout() {
+    void registerVerifyLoginRefreshSessionsAvatarLogout() {
         String email = E2e.uniqueEmail("journey");
         api.register(email);
 
         JsonNode message = api.waitForMail(email);
         assertThat(message.path("From").path("Address").asString()).isEqualTo("noreply@example.com");
-        String hash = E2e.confirmHash(message);
-        assertThat(api.json("POST", "/api/v1/auth/email/confirm", Map.of(), Map.of("hash", hash))
-                        .status())
-                .isEqualTo(200);
+        E2e.Response verified =
+                api.json("POST", "/api/v1/auth/email/verify", Map.of(), Map.of("token", E2e.verifyToken(message)));
+        assertThat(verified.status()).as(verified.text()).isEqualTo(200);
 
         JsonNode deviceA = api.login(email, E2e.PASSWORD, DEVICE_A);
         JsonNode deviceB = api.login(email, E2e.PASSWORD, DEVICE_B);
         E2e.Response me =
-                api.get("/api/v1/auth/me", bearer(deviceA.path("token").asString()));
+                api.get("/api/v1/me", bearer(deviceA.path("accessToken").asString()));
         assertThat(me.status()).isEqualTo(200);
         assertThat(me.data().path("email").asString()).isEqualTo(email);
-        assertThat(me.data().path("status").path("id").asInt()).isEqualTo(1);
+        assertThat(me.data().path("emailVerified").asBoolean()).isTrue();
 
-        String refreshToken = deviceA.path("refreshToken").asString();
-        E2e.Response refreshed = api.post("/api/v1/auth/refresh", bearer(refreshToken));
+        E2e.Response refreshed = api.json(
+                "POST",
+                "/api/v1/auth/refresh",
+                Map.of("User-Agent", DEVICE_A),
+                Map.of("refreshToken", deviceA.path("refreshToken").asString()));
         assertThat(refreshed.status()).as(refreshed.text()).isEqualTo(200);
-        assertThat(refreshed.data().has("token")).isTrue();
-        assertThat(refreshed.data().has("refreshToken")).isTrue();
-        assertThat(refreshed.data().has("tokenExpires")).isTrue();
-        assertThat(api.post("/api/v1/auth/refresh", bearer(refreshToken)).status())
-                .isEqualTo(401);
-        String tokenA = refreshed.data().path("token").asString();
+        assertThat(refreshed.data().path("tokenType").asString()).isEqualTo("Bearer");
+        assertThat(refreshed.data().path("refreshToken").asString())
+                .isNotEqualTo(deviceA.path("refreshToken").asString());
+        String tokenA = refreshed.data().path("accessToken").asString();
 
-        E2e.Response sessions = api.get("/api/v1/auth/sessions", bearer(tokenA));
+        E2e.Response sessions = api.get("/api/v1/me/sessions", bearer(tokenA));
         assertThat(sessions.status()).as(sessions.text()).isEqualTo(200);
         List<String> agents = new ArrayList<>();
         List<String> current = new ArrayList<>();
@@ -58,46 +58,31 @@ class UserJourneyIT {
                 current.add(session.path("userAgent").asString());
             }
         }
-        assertThat(agents).containsExactlyInAnyOrder(DEVICE_A, DEVICE_B);
+        assertThat(agents).containsExactlyInAnyOrder(E2e.REGISTER_AGENT, DEVICE_A, DEVICE_B);
         assertThat(current).containsExactly(DEVICE_A);
 
-        assertThat(api.post("/api/v1/auth/sessions/revoke-others", bearer(tokenA))
-                        .status())
+        assertThat(api.post("/api/v1/me/sessions/revoke-others", bearer(tokenA)).status())
                 .isEqualTo(200);
-        assertThat(api.get("/api/v1/auth/me", bearer(deviceB.path("token").asString()))
+        assertThat(api.get("/api/v1/me", bearer(deviceB.path("accessToken").asString()))
                         .status())
                 .isEqualTo(401);
-        assertThat(api.get("/api/v1/auth/sessions", bearer(tokenA)).data()).hasSize(1);
 
-        String newPassword = E2e.md5("Secret01");
-        E2e.Response changed = api.json(
-                "PUT",
-                "/api/v1/auth/password",
-                bearer(tokenA),
-                Map.of("oldPassword", E2e.PASSWORD, "newPassword", newPassword));
-        assertThat(changed.status()).as(changed.text()).isEqualTo(200);
-        E2e.Response oldLogin = api.json(
-                "POST", "/api/v1/auth/email/login", Map.of(), Map.of("email", email, "password", E2e.PASSWORD));
-        assertThat(oldLogin.status()).isEqualTo(422);
-        String token = api.login(email, newPassword, DEVICE_B).path("token").asString();
-
-        E2e.Response uploaded = api.upload("image", token, "e2e.png", "image/png", PNG);
+        E2e.Response uploaded = api.upload("avatar", tokenA, "e2e.png", "application/octet-stream", PNG);
         assertThat(uploaded.status()).as(uploaded.text()).isEqualTo(201);
-        String path = uploaded.data().path("file").path("path").asString();
-        E2e.Response download = api.get("/api/v1/files/" + path.substring(path.lastIndexOf('/') + 1));
-        assertThat(download.status()).isEqualTo(200);
-        assertThat(download.headers().first("Content-Type")).isEqualTo("image/png");
-        assertThat(download.body()).isEqualTo(PNG);
+        assertThat(uploaded.data().path("contentType").asString()).isEqualTo("image/png");
+        E2e.Response updated = api.json(
+                "PATCH",
+                "/api/v1/me",
+                bearer(tokenA),
+                Map.of("avatarFileId", uploaded.data().path("id").asString()));
+        assertThat(updated.status()).as(updated.text()).isEqualTo(200);
+        String avatarUrl = updated.data().path("avatarUrl").asString();
+        E2e.Response avatar = api.get(avatarUrl.substring(avatarUrl.indexOf("/api/v1/")));
+        assertThat(avatar.status()).isEqualTo(200);
+        assertThat(avatar.headers().first("Content-Type")).isEqualTo("image/png");
+        assertThat(avatar.body()).isEqualTo(PNG);
 
-        E2e.Response privateUpload = api.upload("private-image", token, "e2e.png", "image/png", PNG);
-        assertThat(privateUpload.status()).as(privateUpload.text()).isEqualTo(201);
-        String privateId = privateUpload.data().path("file").path("id").asString();
-        assertThat(api.get("/api/v1/files/private/" + privateId).status()).isEqualTo(401);
-        E2e.Response owned = api.get("/api/v1/files/private/" + privateId, bearer(token));
-        assertThat(owned.status()).isEqualTo(200);
-        assertThat(owned.body()).isEqualTo(PNG);
-
-        assertThat(api.post("/api/v1/auth/logout", bearer(token)).status()).isEqualTo(200);
-        assertThat(api.get("/api/v1/auth/me", bearer(token)).status()).isEqualTo(401);
+        assertThat(api.post("/api/v1/auth/logout", bearer(tokenA)).status()).isEqualTo(200);
+        assertThat(api.get("/api/v1/me", bearer(tokenA)).status()).isEqualTo(401);
     }
 }

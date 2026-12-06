@@ -13,7 +13,7 @@ NC='\033[0m'
 
 CONTAINER_NAME="springboot-api"
 COMPOSE_FILE="docker/docker-compose.ecs.yaml"
-HEALTH_URL="http://localhost:3000/api/v1/health/ready"
+HEALTH_URL="http://localhost:3000/health/ready"
 HEALTH_TIMEOUT=30
 
 log_info() { echo -e "${GREEN}[INFO]${NC} $*"; }

@@ -20,12 +20,8 @@ x-app: &app
 x-app-env: &app-env
   APP_ENV: production
   APP_PORT: '3000'
-  DATABASE_HOST: postgres
-  DATABASE_PORT: '5432'
-  REDIS_ENABLED: 'true'
-  REDIS_HOST: redis
-  REDIS_PORT: '6379'
-  HEALTH_MEMORY_HEAP_THRESHOLD_MB: '500'
+  DATABASE_URL: postgresql://${DATABASE_USERNAME:-root}:${DATABASE_PASSWORD:-secret}@postgres:5432/${DATABASE_NAME:-api}?sslmode=disable
+  REDIS_URL: redis://redis:6379
 
 services:
   migrate:
@@ -61,7 +57,7 @@ services:
       <<: *app-env
       APP_ROLE: api
     healthcheck:
-      test: ['CMD-SHELL', 'java -XX:+UseSerialGC -Xmx16m -XX:TieredStopAtLevel=1 -cp /app/probe HealthProbe "http://localhost:$${APP_PORT:-3000}/api/v1/health/live"']
+      test: ['CMD-SHELL', 'java -XX:+UseSerialGC -Xmx16m -XX:TieredStopAtLevel=1 -cp /app/probe HealthProbe "http://localhost:$${APP_PORT:-3000}/health/ready"']
       interval: 30s
       timeout: 10s
       retries: 3

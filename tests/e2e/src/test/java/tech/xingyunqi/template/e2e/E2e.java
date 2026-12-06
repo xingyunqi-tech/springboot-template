@@ -11,11 +11,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Duration;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -26,13 +23,15 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 黑盒访问 {@code APP_URL} 的服务与 {@code MAILPIT_URL} 的 Mailpit。每个实例使用独立的 {@code X-Forwarded-For}（服务以 {@code TRUST_PROXY=1}
- * 运行时限流计数互不影响）。
+ * 黑盒访问 {@code APP_URL} 的服务与 {@code MAILPIT_URL} 的 Mailpit。每个实例使用独立的 {@code X-Forwarded-For}（服务以
+ * {@code TRUSTED_PROXIES=1} 运行时限流计数互不影响）。
  */
 final class E2e {
 
-    static final String PASSWORD = md5("Secret00");
-    static final String SEED_USER = "john.doe@example.com";
+    static final String PASSWORD = "e2e correct horse";
+    static final String SEED_ADMIN = "admin@example.com";
+    static final String SEED_PASSWORD = "Secret00";
+    static final String REGISTER_AGENT = "e2e-register";
     static final Duration ASYNC_TIMEOUT = Duration.ofSeconds(30);
 
     static final JsonMapper JSON = JsonMapper.builder().build();
@@ -41,7 +40,7 @@ final class E2e {
             .connectTimeout(Duration.ofSeconds(10))
             .build();
     private static final SecureRandom RANDOM = new SecureRandom();
-    private static final Pattern CONFIRM_LINK = Pattern.compile("/confirm-email\\?hash=([^\\s&\"]+)");
+    private static final Pattern VERIFY_LINK = Pattern.compile("/verify-email\\?token=([^\\s&\"<]+)");
 
     record Response(int status, HttpHeaders headers, byte[] body) {
 
@@ -73,15 +72,6 @@ final class E2e {
     private final String mailpitUrl = System.getProperty("MAILPIT_URL", "http://localhost:8025");
     private final String clientIp = "198.18." + RANDOM.nextInt(256) + "." + (1 + RANDOM.nextInt(254));
 
-    static String md5(String text) {
-        try {
-            byte[] digest = MessageDigest.getInstance("MD5").digest(text.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
-    }
-
     static String uniqueEmail(String prefix) {
         return "e2e." + prefix + "." + System.nanoTime() + "@example.com";
     }
@@ -110,6 +100,8 @@ final class E2e {
         String boundary = "e2e-" + UUID.randomUUID();
         ByteArrayOutputStream body = new ByteArrayOutputStream();
         body.writeBytes(("--" + boundary + "\r\n"
+                        + "Content-Disposition: form-data; name=\"purpose\"\r\n\r\n" + purpose + "\r\n"
+                        + "--" + boundary + "\r\n"
                         + "Content-Disposition: form-data; name=\"file\"; filename=\"" + filename + "\"\r\n"
                         + "Content-Type: " + contentType + "\r\n\r\n")
                 .getBytes(StandardCharsets.UTF_8));
@@ -117,17 +109,16 @@ final class E2e {
         body.writeBytes(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
         return send(
                 "POST",
-                "/api/v1/files/upload?purpose=" + URLEncoder.encode(purpose, StandardCharsets.UTF_8),
+                "/api/v1/files",
                 bearer(token),
                 "multipart/form-data; boundary=" + boundary,
                 body.toByteArray());
     }
 
     void register(String email) {
-        Map<String, String> body =
-                Map.of("email", email, "password", PASSWORD, "firstName", "E2E", "lastName", "Tester");
-        Response response = json("POST", "/api/v1/auth/email/register", Map.of(), body);
-        assertThat(response.status()).as(response.text()).isEqualTo(200);
+        Map<String, String> body = Map.of("email", email, "password", PASSWORD, "displayName", "E2E");
+        Response response = json("POST", "/api/v1/auth/email/register", Map.of("User-Agent", REGISTER_AGENT), body);
+        assertThat(response.status()).as(response.text()).isEqualTo(201);
     }
 
     JsonNode login(String email, String password, String userAgent) {
@@ -140,12 +131,12 @@ final class E2e {
         return response.data();
     }
 
-    /** 注册并通过 Mailpit 中的确认链接激活。 */
-    void registerConfirmed(String email) {
+    /** 注册并通过 Mailpit 中的验证链接验证邮箱。 */
+    void registerVerified(String email) {
         register(email);
-        JsonNode message = waitForMail(email);
-        Response confirmed = json("POST", "/api/v1/auth/email/confirm", Map.of(), Map.of("hash", confirmHash(message)));
-        assertThat(confirmed.status()).as(confirmed.text()).isEqualTo(200);
+        Response verified =
+                json("POST", "/api/v1/auth/email/verify", Map.of(), Map.of("token", verifyToken(waitForMail(email))));
+        assertThat(verified.status()).as(verified.text()).isEqualTo(200);
     }
 
     JsonNode waitForMail(String email) {
@@ -162,8 +153,8 @@ final class E2e {
         return found[0];
     }
 
-    static String confirmHash(JsonNode message) {
-        Matcher matcher = CONFIRM_LINK.matcher(message.path("Text").asString());
+    static String verifyToken(JsonNode message) {
+        Matcher matcher = VERIFY_LINK.matcher(message.path("Text").asString());
         assertThat(matcher.find()).as(message.path("Text").asString()).isTrue();
         return java.net.URLDecoder.decode(matcher.group(1), StandardCharsets.UTF_8);
     }

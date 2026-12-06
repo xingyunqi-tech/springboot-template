@@ -1,11 +1,9 @@
-# Redis（缓存、限流、分布式锁）；RedisInsight 在 profile tools
+# Redis（缓存、限流、吊销、分布式锁）；RedisInsight 在 profile tools
 #
 # 用法：叠加在 docker-compose.base.yaml 之上
 
 x-redis-env: &redis-env
-  REDIS_ENABLED: 'true'
-  REDIS_HOST: redis
-  REDIS_PORT: '6379'
+  REDIS_URL: redis://redis:6379
 
 x-redis-depends: &redis-depends
   redis:

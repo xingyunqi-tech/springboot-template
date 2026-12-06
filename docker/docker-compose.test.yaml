@@ -8,6 +8,8 @@ name: springboot-template-test
 
 x-test-env: &test-env
   APP_ENV: test
+  METRICS_TOKEN: ci_metrics_token_0123456789abcdef
+  TRUSTED_PROXIES: '1'
 
 services:
   postgres:

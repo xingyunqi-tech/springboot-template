@@ -18,18 +18,10 @@ x-dev-watch: &dev-watch
     path: ../template-app/target/classes
     target: /app/BOOT-INF/classes
   - action: rebuild
-    path: ../template-common
-    ignore: &dev-watch-ignore
+    path: ../template-platform
+    ignore:
       - '**/target/'
       - '**/src/test/'
-  - action: rebuild
-    path: ../template-contract
-    ignore: *dev-watch-ignore
-  - action: rebuild
-    path: ../template-views
-    ignore: *dev-watch-ignore
-  - action: rebuild
-    path: ../openapi
   - action: rebuild
     path: ../template-app/pom.xml
   - action: rebuild
