@@ -1,0 +1,17 @@
+main/_Entity_.java
+main/_Entity_Permissions.java
+main/_Entity_Service.java
+main/_Entity_Status.java
+main/_Plural_UserDataCleaner.java
+main/package-info.java
+main/persistence/_Entity_Entity.java
+main/persistence/_Entity_Repositories.java
+main/persistence/_Entity_Repository.java
+main/persistence/package-info.java
+main/web/Create_Entity_Request.java
+main/web/Update_Entity_Request.java
+main/web/_Entity_Controller.java
+main/web/_Entity_Response.java
+main/web/package-info.java
+migration/table.sql
+test/_Entity_IT.java

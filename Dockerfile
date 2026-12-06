@@ -7,6 +7,7 @@ COPY .mvn/ .mvn/
 COPY coverage-report/pom.xml coverage-report/
 COPY template-app/pom.xml template-app/
 COPY template-platform/pom.xml template-platform/
+COPY tools/generator/pom.xml tools/generator/
 RUN --mount=type=cache,target=/root/.m2 \
     ./mvnw -B -pl template-app -am dependency:go-offline -DexcludeGroupIds=tech.xingyunqi.template
 COPY template-platform/ template-platform/

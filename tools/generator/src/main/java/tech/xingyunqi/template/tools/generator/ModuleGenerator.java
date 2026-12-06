@@ -4,33 +4,120 @@ import freemarker.template.Configuration;
 import freemarker.template.Template;
 import freemarker.template.TemplateException;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.PrintStream;
 import java.io.StringWriter;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import javax.lang.model.SourceVersion;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
-/** 按 OpenAPI 标签生成模块骨架：{@code scope} 写入 scope.yaml，{@code scaffold} 按生成的 {@code <Tag>Api} 写出 controller 桩与分层文件。 */
+/**
+ * 按 {@code todos} 的形态生成模块：{@code NAME} 为小写单数（如 {@code demo}），生成包 {@code demos}、实体 {@code Demo}、表 {@code demos}、权限码
+ * {@code demo:read} / {@code demo:write}、common 下版本号顺延的迁移与集成测试。
+ */
 public final class ModuleGenerator {
 
-    static final Pattern NAME = Pattern.compile("[a-z][a-z0-9]*");
-    static final String BASE_PACKAGE = "tech.xingyunqi.template";
-    static final String API_PACKAGE = BASE_PACKAGE + ".contract.api";
-    static final List<String> HTTP_METHODS = List.of("get", "post", "put", "patch", "delete");
+    static final String TEMPLATES = "templates/module/";
+    static final String PACKAGE_DIR = "tech/xingyunqi/template/";
+    static final String MAIN = "template-app/src/main/java/" + PACKAGE_DIR;
+    static final String TEST = "template-app/src/test/java/" + PACKAGE_DIR;
+    static final String MIGRATIONS = "template-app/src/main/resources/db/migration";
+    private static final Pattern NAME = Pattern.compile("[a-z][a-z0-9]{1,30}");
+    private static final Pattern VERSION = Pattern.compile("V(\\d+)(?:[._]\\d+)*__.*\\.sql");
+    private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\{[^}]*}");
+    private static final Pattern IDENTIFIER = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
+    private static final Pattern OPERATION_OR_CODE =
+            Pattern.compile("\"(?:[a-z]+[A-Z]\\w*|[a-z0-9]+[:.][a-z]+|/[a-z0-9]+)\"");
+    private static final List<String> SOURCES =
+            List.of("template-app/src/main/java", "template-platform/src/main/java");
+    private static final Set<String> KEYWORDS = Set.of(
+            "abstract",
+            "assert",
+            "boolean",
+            "break",
+            "byte",
+            "case",
+            "catch",
+            "char",
+            "class",
+            "const",
+            "continue",
+            "default",
+            "do",
+            "double",
+            "else",
+            "enum",
+            "exports",
+            "extends",
+            "false",
+            "final",
+            "finally",
+            "float",
+            "for",
+            "goto",
+            "if",
+            "implements",
+            "import",
+            "instanceof",
+            "int",
+            "interface",
+            "long",
+            "module",
+            "native",
+            "new",
+            "non",
+            "null",
+            "open",
+            "opens",
+            "package",
+            "permits",
+            "private",
+            "protected",
+            "provides",
+            "public",
+            "record",
+            "requires",
+            "return",
+            "sealed",
+            "short",
+            "static",
+            "strictfp",
+            "super",
+            "switch",
+            "synchronized",
+            "this",
+            "throw",
+            "throws",
+            "to",
+            "transient",
+            "transitive",
+            "true",
+            "try",
+            "uses",
+            "var",
+            "void",
+            "volatile",
+            "when",
+            "while",
+            "with",
+            "yield");
 
-    /** 生成失败：参数错误、标签不存在、目标文件已存在等。 */
-    static final class GeneratorException extends RuntimeException {
+    /** 参数或目标目录不符合要求。 */
+    public static final class GeneratorException extends RuntimeException {
+
         private static final long serialVersionUID = 1L;
 
         GeneratorException(String message) {
@@ -38,217 +125,192 @@ public final class ModuleGenerator {
         }
     }
 
-    /** 基线中该标签下的一个 operation；{@code secured} 为基线声明了 security。 */
-    record Operation(String id, String method, String path, boolean secured) {}
+    /** 由 {@code NAME} 派生的名称。 */
+    record Names(String name, String entity, String plural, String pluralClass) {
+
+        static Names of(String name) {
+            if (!NAME.matcher(name).matches()) {
+                throw new GeneratorException("NAME must match " + NAME.pattern() + "; got \"" + name + "\"");
+            }
+            String plural = ModuleGenerator.plural(name);
+            return new Names(name, capitalize(name), plural, capitalize(plural));
+        }
+
+        Map<String, Object> model(int version) {
+            Map<String, Object> model = new LinkedHashMap<>();
+            model.put("name", name);
+            model.put("Entity", entity);
+            model.put("plural", plural);
+            model.put("Plural", pluralClass);
+            model.put("version", version);
+            return model;
+        }
+
+        String path(String template) {
+            return template.replace("_Plural_", pluralClass)
+                    .replace("_plural_", plural)
+                    .replace("_Entity_", entity)
+                    .replace("_name_", name);
+        }
+    }
 
     private final Path root;
     private final PrintStream out;
+    private final Configuration freemarker;
 
     ModuleGenerator(Path root, PrintStream out) {
         this.root = root;
         this.out = out;
+        this.freemarker = new Configuration(Configuration.VERSION_2_3_34);
+        freemarker.setClassForTemplateLoading(ModuleGenerator.class, "/");
+        freemarker.setDefaultEncoding(StandardCharsets.UTF_8.name());
+        freemarker.setInterpolationSyntax(Configuration.DOLLAR_INTERPOLATION_SYNTAX);
+        freemarker.setTagSyntax(Configuration.SQUARE_BRACKET_TAG_SYNTAX);
     }
 
-    public static void main(String[] args) {
-        if (args.length != 4) {
-            throw new GeneratorException("usage: ModuleGenerator <root> scope|scaffold <name> <tag>");
+    public static void main(String[] args) throws IOException {
+        if (args.length != 3 || args[1].isBlank()) {
+            throw new GeneratorException("usage: make module NAME=<lowercase singular name, e.g. demo>");
         }
-        ModuleGenerator generator = new ModuleGenerator(Path.of(args[0]), System.out);
-        switch (args[1]) {
-            case "scope" -> generator.scope(args[2], args[3]);
-            case "scaffold" -> generator.scaffold(args[2], args[3]);
-            default -> throw new GeneratorException("unknown step " + args[1]);
-        }
+        Path root = Path.of(args[0]);
+        List<Path> written = new ModuleGenerator(root, System.out).generate(args[1].strip());
+        Path list = Path.of(args[2]);
+        Files.createDirectories(Objects.requireNonNull(list.toAbsolutePath().getParent()));
+        Files.writeString(
+                list,
+                written.stream()
+                        .map(path -> Pattern.quote(
+                                root.resolve(path).toAbsolutePath().toString()))
+                        .collect(Collectors.joining(",")));
     }
 
-    /** 校验参数与目标目录，把该标签缺少的 operationId 追加到 scope.yaml 的 {@code operations} 末尾；全部已列出时拒绝。 */
-    void scope(String name, String tag) {
-        validate(name, tag);
-        List<Operation> operations = operations(tag);
-        Path moduleDir = moduleDir(name);
-        if (Files.exists(moduleDir)) {
-            throw new GeneratorException("module already exists: " + root.relativize(moduleDir));
+    /** 生成全部文件并返回其相对路径；名称冲突时不写入任何文件，写入失败时删除已写的文件。 */
+    List<Path> generate(String name) {
+        Names names = Names.of(name);
+        List<String> templates = templates();
+        Set<String> identifiers = identifiers(templates);
+        for (String candidate : List.of(names.name(), names.plural())) {
+            if (KEYWORDS.contains(candidate) || identifiers.contains(candidate)) {
+                throw new GeneratorException("NAME \"" + name + "\" clashes with a Java keyword or an identifier"
+                        + " used by the module templates; choose another name");
+            }
         }
-        rejectImplemented(tag);
-        Path scope = root.resolve("openapi/scope.yaml");
-        String current = read(scope);
-        List<String> missing =
-                missingFromScope(current, operations.stream().map(Operation::id).toList());
-        if (missing.isEmpty()) {
-            throw new GeneratorException("all operations of " + tag + " are already in openapi/scope.yaml");
+        Path mainDir = root.resolve(MAIN + names.plural());
+        Path testDir = root.resolve(TEST + names.plural());
+        if (Files.exists(mainDir) || Files.exists(testDir)) {
+            throw new GeneratorException("module already exists: " + root.relativize(mainDir));
         }
-        write(scope, addToScope(current, missing));
-        out.println("Added " + missing.size() + " operations of " + tag + " to openapi/scope.yaml");
-    }
-
-    /** 按已生成的 {@code <Tag>Api} 写出模块文件，不覆盖已有文件。 */
-    void scaffold(String name, String tag) {
-        validate(name, tag);
-        List<Operation> operations = operations(tag);
-        rejectImplemented(tag);
-        String type = typeName(tag);
-        Class<?> api = loadApi(type + "Api");
-        Map<String, Operation> byId = new LinkedHashMap<>();
-        operations.forEach(operation -> byId.put(operation.id(), operation));
-        Stubs stubs = Stubs.of(api, byId);
-
-        Map<String, Object> model = new LinkedHashMap<>();
-        model.put("package", BASE_PACKAGE + ".modules." + name);
-        model.put("type", type);
-        model.put("api", api.getSimpleName());
-        model.put("tag", tag);
-        model.put("imports", stubs.imports());
-        model.put("classAuth", stubs.classAuth() == null ? "" : stubs.classAuth());
-        model.put(
-                "methods", stubs.methods().stream().map(Stubs.StubMethod::model).toList());
-
-        Path moduleDir = moduleDir(name);
+        int version = nextVersion();
+        Map<String, Object> model = names.model(version);
         Map<Path, String> files = new LinkedHashMap<>();
-        files.put(moduleDir.resolve("web/" + type + "Controller.java"), "controller.java.ftl");
-        files.put(moduleDir.resolve(type + "Service.java"), "service.java.ftl");
-        files.put(moduleDir.resolve(type + "Repository.java"), "repository.java.ftl");
-        files.put(moduleDir.resolve("persistence/" + type + "Mapper.java"), "mapper.java.ftl");
-        files.put(moduleDir.resolve("persistence/" + type + "RepositoryImpl.java"), "repository-impl.java.ftl");
-        for (Path file : files.keySet()) {
-            if (Files.exists(file)) {
-                throw new GeneratorException("file already exists: " + root.relativize(file));
+        for (String template : templates) {
+            Path target;
+            if (template.startsWith("main/")) {
+                target = mainDir.resolve(names.path(template.substring("main/".length())));
+            } else if (template.startsWith("test/")) {
+                target = testDir.resolve(names.path(template.substring("test/".length())));
+            } else {
+                target = root.resolve(MIGRATIONS + "/common/V" + version + "__" + names.plural() + ".sql");
+            }
+            files.put(target, render(template, model));
+        }
+        checkConflicts(names, files);
+        List<Path> written = new ArrayList<>();
+        try {
+            for (Map.Entry<Path, String> file : files.entrySet()) {
+                write(file.getKey(), file.getValue());
+                written.add(file.getKey());
+            }
+        } catch (UncheckedIOException e) {
+            written.forEach(ModuleGenerator::deleteQuietly);
+            deleteQuietly(testDir);
+            deleteQuietly(mainDir.resolve("web"));
+            deleteQuietly(mainDir.resolve("persistence"));
+            deleteQuietly(mainDir);
+            throw e;
+        }
+        List<Path> relative = written.stream().map(root::relativize).toList();
+        out.println("Generated module " + names.plural() + ":");
+        relative.forEach(path -> out.println("  " + path));
+        out.println("Next: review the generated fields, then run make openapi and make check.");
+        return relative;
+    }
+
+    /** 生成的类名、表名、路由、权限码与 operationId 不得与仓库中已有的重复。 */
+    private void checkConflicts(Names names, Map<Path, String> files) {
+        Set<String> classes = new HashSet<>();
+        Set<String> literals = new HashSet<>();
+        String generated = String.join("\n", files.values());
+        files.keySet().stream()
+                .map(path -> Objects.toString(path.getFileName(), ""))
+                .filter(file -> file.endsWith(".java") && !file.equals("package-info.java"))
+                .forEach(file -> classes.add(file.substring(0, file.length() - ".java".length())));
+        Matcher quoted = OPERATION_OR_CODE.matcher(generated);
+        while (quoted.find()) {
+            String literal = quoted.group();
+            if (literal.contains(names.name()) || literal.contains(names.entity())) {
+                literals.add(literal);
             }
         }
-        files.forEach((file, template) -> write(file, render(template, model)));
-
-        out.println("Generated the " + tag + " module in " + root.relativize(moduleDir) + ". Next:");
-        out.println("  1. declare permissions in openapi/scope.yaml and on the controller (@PermissionsGuarded,"
-                + " @RequirePermissions) as in the nestjs controller:");
-        for (Operation operation : operations) {
-            out.println("       " + operation.id() + "  " + operation.method().toUpperCase(Locale.ROOT) + " "
-                    + operation.path());
+        List<String> conflicts = new ArrayList<>();
+        for (String sources : SOURCES) {
+            for (Path file : walk(root.resolve(sources))) {
+                String fileName = Objects.toString(file.getFileName(), "");
+                if (classes.contains(fileName.replaceFirst("\\.java$", ""))) {
+                    conflicts.add("class " + root.relativize(file));
+                }
+                if (fileName.endsWith(".java")) {
+                    String content = read(file);
+                    literals.stream()
+                            .filter(content::contains)
+                            .forEach(literal -> conflicts.add(literal + " in " + root.relativize(file)));
+                }
+            }
         }
-        out.println("  2. implement the controller methods, the service and the mapper queries");
-    }
-
-    static void validate(String name, String tag) {
-        if (!NAME.matcher(name).matches() || tag.isBlank()) {
+        Pattern table = Pattern.compile(
+                "(?i)CREATE\\s+TABLE\\s+(IF\\s+NOT\\s+EXISTS\\s+)?(\\w+\\.)?\"?" + names.plural() + "\"?\\s*\\(");
+        for (Path file : walk(root.resolve(MIGRATIONS))) {
+            if (table.matcher(read(file)).find()) {
+                conflicts.add("table " + names.plural() + " in " + root.relativize(file));
+            }
+        }
+        if (!conflicts.isEmpty()) {
             throw new GeneratorException(
-                    "usage: make module NAME=<package, e.g. orders> TAG=<OpenAPI tag, e.g. Orders>");
-        }
-        if (SourceVersion.isKeyword(name)) {
-            throw new GeneratorException("NAME must not be a Java keyword or reserved word: " + name);
+                    "NAME \"" + names.name() + "\" conflicts with existing code: " + String.join("; ", conflicts));
         }
     }
 
-    /** 已有 controller 实现该标签的 {@code <Tag>Api} 时拒绝。 */
-    void rejectImplemented(String tag) {
-        String api = typeName(tag) + "Api";
-        Pattern implementsApi = Pattern.compile("\\bimplements\\b[^{]*\\b" + api + "\\b");
-        Path sources = root.resolve("template-app/src/main/java");
-        if (!Files.isDirectory(sources)) {
-            return;
+    int nextVersion() {
+        int max = 0;
+        for (Path path : walk(root.resolve(MIGRATIONS))) {
+            Matcher matcher = VERSION.matcher(Objects.toString(path.getFileName(), ""));
+            if (matcher.matches()) {
+                max = Math.max(max, Integer.parseInt(matcher.group(1)));
+            }
         }
-        try (Stream<Path> files = Files.walk(sources)) {
-            files.filter(file -> file.toString().endsWith(".java"))
-                    .filter(file -> implementsApi.matcher(read(file)).find())
-                    .findFirst()
-                    .ifPresent(file -> {
-                        throw new GeneratorException(api + " is already implemented by " + root.relativize(file));
-                    });
+        return max + 1;
+    }
+
+    private Set<String> identifiers(List<String> templates) {
+        Set<String> identifiers = new HashSet<>();
+        for (String template : templates) {
+            Matcher matcher =
+                    IDENTIFIER.matcher(PLACEHOLDER.matcher(source(template)).replaceAll(" "));
+            while (matcher.find()) {
+                identifiers.add(matcher.group().toLowerCase(Locale.ROOT));
+            }
+        }
+        return identifiers;
+    }
+
+    private static List<Path> walk(Path dir) {
+        if (!Files.isDirectory(dir)) {
+            return List.of();
+        }
+        try (Stream<Path> paths = Files.walk(dir)) {
+            return paths.filter(Files::isRegularFile).toList();
         } catch (IOException e) {
-            throw new java.io.UncheckedIOException(e);
-        }
-    }
-
-    /** 基线中带该标签的 operation，按 operationId 排序。 */
-    List<Operation> operations(String tag) {
-        JsonNode baseline = JsonMapper.builder().build().readTree(read(root.resolve("openapi/nestjs-baseline.json")));
-        List<Operation> operations = new ArrayList<>();
-        for (Map.Entry<String, JsonNode> path : baseline.path("paths").properties()) {
-            for (String method : HTTP_METHODS) {
-                JsonNode node = path.getValue().get(method);
-                if (node == null || node.path("tags").valueStream().noneMatch(t -> tag.equals(t.asString()))) {
-                    continue;
-                }
-                String id = node.path("operationId").asString("");
-                if (id.isEmpty()) {
-                    throw new GeneratorException("operation without operationId: " + method + " " + path.getKey());
-                }
-                operations.add(new Operation(
-                        id, method, path.getKey(), !node.path("security").isEmpty()));
-            }
-        }
-        if (operations.isEmpty()) {
-            throw new GeneratorException("no operation has the tag " + tag);
-        }
-        operations.sort(Comparator.comparing(Operation::id));
-        return operations;
-    }
-
-    /** {@code ids} 中尚未列在 scope.yaml 里的（含带权限声明的写法）。 */
-    static List<String> missingFromScope(String scope, List<String> ids) {
-        List<String> listed = scope.lines()
-                .map(String::strip)
-                .filter(line -> line.startsWith("- "))
-                .map(line -> line.substring(2).strip())
-                .map(line -> line.startsWith("operationId:")
-                        ? line.substring("operationId:".length()).strip()
-                        : line)
-                .toList();
-        return ids.stream().filter(id -> !listed.contains(id)).toList();
-    }
-
-    /** 在 {@code operations:} 列表末尾追加未列出的 operationId；已列出的跳过。 */
-    static String addToScope(String scope, List<String> ids) {
-        List<String> lines = new ArrayList<>(scope.lines().toList());
-        int start = lines.indexOf("operations:");
-        if (start < 0) {
-            throw new GeneratorException("openapi/scope.yaml has no operations list");
-        }
-        int end = start + 1;
-        while (end < lines.size() && (lines.get(end).isEmpty() || lines.get(end).startsWith(" "))) {
-            end++;
-        }
-        while (end > start + 1 && lines.get(end - 1).isBlank()) {
-            end--;
-        }
-        List<String> added =
-                missingFromScope(scope, ids).stream().map(id -> "  - " + id).toList();
-        lines.addAll(end, added);
-        return String.join("\n", lines) + "\n";
-    }
-
-    /** openapi-generator {@code useTags}：标签按非字母数字切分后各段首字母大写拼接。 */
-    static String typeName(String tag) {
-        StringBuilder name = new StringBuilder();
-        for (String part : tag.split("[^A-Za-z0-9]+")) {
-            if (!part.isEmpty()) {
-                name.append(Character.toUpperCase(part.charAt(0))).append(part.substring(1));
-            }
-        }
-        return name.toString();
-    }
-
-    private Path moduleDir(String name) {
-        return root.resolve("template-app/src/main/java/" + BASE_PACKAGE.replace('.', '/') + "/modules/" + name);
-    }
-
-    private static Class<?> loadApi(String simpleName) {
-        try {
-            return Class.forName(API_PACKAGE + "." + simpleName);
-        } catch (ClassNotFoundException e) {
-            throw new GeneratorException(
-                    simpleName + " is not generated; run the scope step and rebuild template-contract first");
-        }
-    }
-
-    private static String render(String template, Map<String, Object> model) {
-        Configuration configuration = new Configuration(Configuration.VERSION_2_3_34);
-        configuration.setClassForTemplateLoading(ModuleGenerator.class, "/templates/module");
-        configuration.setDefaultEncoding(StandardCharsets.UTF_8.name());
-        try {
-            Template loaded = configuration.getTemplate(template);
-            StringWriter writer = new StringWriter();
-            loaded.process(model, writer);
-            return writer.toString();
-        } catch (IOException | TemplateException e) {
-            throw new IllegalStateException("cannot render " + template, e);
+            throw new UncheckedIOException(e);
         }
     }
 
@@ -256,16 +318,80 @@ public final class ModuleGenerator {
         try {
             return Files.readString(file);
         } catch (IOException e) {
-            throw new java.io.UncheckedIOException(e);
+            throw new UncheckedIOException(e);
         }
     }
 
-    private static void write(Path file, String content) {
+    private static void deleteQuietly(Path path) {
         try {
-            Files.createDirectories(file.getParent());
-            Files.writeString(file, content);
-        } catch (IOException e) {
-            throw new java.io.UncheckedIOException(e);
+            Files.deleteIfExists(path);
+        } catch (IOException ignored) {
+            // 非空目录或已被占用时保留
         }
+    }
+
+    private List<String> templates() {
+        try (InputStream index = ModuleGenerator.class.getResourceAsStream("/" + TEMPLATES + "files.txt")) {
+            if (index == null) {
+                throw new IllegalStateException("missing " + TEMPLATES + "files.txt");
+            }
+            return new String(index.readAllBytes(), StandardCharsets.UTF_8)
+                    .lines()
+                    .filter(line -> !line.isBlank())
+                    .toList();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static String source(String template) {
+        try (InputStream in = ModuleGenerator.class.getResourceAsStream("/" + TEMPLATES + template + ".ftl")) {
+            if (in == null) {
+                throw new IllegalStateException("missing template " + template);
+            }
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private String render(String template, Map<String, Object> model) {
+        try {
+            Template loaded = freemarker.getTemplate(TEMPLATES + template + ".ftl");
+            StringWriter writer = new StringWriter();
+            loaded.process(model, writer);
+            return writer.toString();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        } catch (TemplateException e) {
+            throw new IllegalStateException("failed to render " + template, e);
+        }
+    }
+
+    private static void write(Path target, String content) {
+        try {
+            Files.createDirectories(Objects.requireNonNull(target.getParent()));
+            Files.writeString(target, content, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    static String plural(String name) {
+        if (name.endsWith("s")
+                || name.endsWith("x")
+                || name.endsWith("z")
+                || name.endsWith("ch")
+                || name.endsWith("sh")) {
+            return name + "es";
+        }
+        if (name.endsWith("y") && name.length() > 1 && "aeiou".indexOf(name.charAt(name.length() - 2)) < 0) {
+            return name.substring(0, name.length() - 1) + "ies";
+        }
+        return name + "s";
+    }
+
+    static String capitalize(String value) {
+        return value.substring(0, 1).toUpperCase(Locale.ROOT) + value.substring(1);
     }
 }

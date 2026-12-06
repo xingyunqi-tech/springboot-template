@@ -14,21 +14,17 @@ import tech.xingyunqi.template.support.TestInfrastructure;
 @ResourceLock(TestInfrastructure.SPRING_BOOT_LOGGING)
 class MigrateRoleIT {
 
+    static final List<String> COMMON = List.of("audit_logs", "files", "flyway_schema_history", "jobrunr_jobs", "todos");
+    static final List<String> IDENTITY =
+            List.of("one_time_tokens", "refresh_tokens", "sessions", "user_identities", "user_roles", "users");
+
     @Test
     void migratesCommonIdentityAndJobTablesIntoConfiguredSchema() {
         List<String> tables = migrate("DATABASE_SCHEMA=tenant");
         assertThat(tables)
-                .containsExactlyInAnyOrder(
-                        "tenant.audit_logs",
-                        "tenant.files",
-                        "tenant.flyway_schema_history",
-                        "tenant.jobrunr_jobs",
-                        "tenant.one_time_tokens",
-                        "tenant.refresh_tokens",
-                        "tenant.sessions",
-                        "tenant.user_identities",
-                        "tenant.user_roles",
-                        "tenant.users");
+                .allMatch(table -> table.startsWith("tenant."))
+                .contains(prefixed("tenant.", COMMON))
+                .contains(prefixed("tenant.", IDENTITY));
     }
 
     @Test
@@ -36,8 +32,9 @@ class MigrateRoleIT {
         List<String> tables =
                 migrate("test.signing-key=false", "AUTH_JWKS_URL=https://auth.test/.well-known/jwks.json");
         assertThat(tables)
-                .containsExactlyInAnyOrder(
-                        "public.audit_logs", "public.files", "public.flyway_schema_history", "public.jobrunr_jobs");
+                .allMatch(table -> table.startsWith("public."))
+                .contains(prefixed("public.", COMMON))
+                .doesNotContain(prefixed("public.", IDENTITY));
     }
 
     private static List<String> migrate(String... properties) {
@@ -52,5 +49,9 @@ class MigrateRoleIT {
                                     + " AND (tablename NOT LIKE 'jobrunr%' OR tablename = 'jobrunr_jobs')",
                             String.class);
         }
+    }
+
+    static String[] prefixed(String prefix, List<String> tables) {
+        return tables.stream().map(table -> prefix + table).toArray(String[]::new);
     }
 }

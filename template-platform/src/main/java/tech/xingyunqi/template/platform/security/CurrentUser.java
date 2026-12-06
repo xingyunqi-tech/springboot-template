@@ -24,6 +24,14 @@ public final class CurrentUser {
         return authentication instanceof AccessTokenAuthentication token ? Optional.of(token.user()) : Optional.empty();
     }
 
+    /** 当前请求是否持有权限码 {@code authority}。 */
+    public static boolean hasAuthority(String authority) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        return authentication != null
+                && authentication.getAuthorities().stream()
+                        .anyMatch(granted -> authority.equals(granted.getAuthority()));
+    }
+
     /** 未认证时 401 {@code common.unauthorized}；{@link OptionalAuthentication} 路由上按令牌失败原因抛出。 */
     public static AuthenticatedUser require() {
         return optional().orElseThrow(CurrentUser::unauthenticated);

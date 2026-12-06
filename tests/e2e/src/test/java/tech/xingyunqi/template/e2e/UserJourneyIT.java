@@ -85,4 +85,28 @@ class UserJourneyIT {
         assertThat(api.post("/api/v1/auth/logout", bearer(tokenA)).status()).isEqualTo(200);
         assertThat(api.get("/api/v1/me", bearer(tokenA)).status()).isEqualTo(401);
     }
+
+    @Test
+    void createListUpdateAndDeleteTodos() {
+        String email = E2e.uniqueEmail("todos");
+        api.registerVerified(email);
+        Map<String, String> auth =
+                bearer(api.login(email, E2e.PASSWORD, DEVICE_A).path("accessToken").asString());
+
+        E2e.Response created =
+                api.json("POST", "/api/v1/todos", auth, Map.of("title", "ship B5", "dueDate", "2026-12-31"));
+        assertThat(created.status()).as(created.text()).isEqualTo(201);
+        String path = "/api/v1/todos/" + created.data().path("id").asString();
+
+        E2e.Response listed = api.get("/api/v1/todos?sort=-createdAt", auth);
+        assertThat(listed.data().path("total").asLong()).isEqualTo(1);
+
+        E2e.Response updated = api.json(
+                "PUT", path, auth, Map.of("title", "ship B5", "status", "done", "version", 0));
+        assertThat(updated.status()).as(updated.text()).isEqualTo(200);
+        assertThat(updated.data().path("status").asString()).isEqualTo("done");
+
+        assertThat(api.delete(path, auth).status()).isEqualTo(200);
+        assertThat(api.get(path, auth).status()).isEqualTo(404);
+    }
 }

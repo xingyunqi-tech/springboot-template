@@ -5,6 +5,7 @@
 !.mvn/maven.config
 !.mvn/wrapper/maven-wrapper.properties
 !coverage-report/pom.xml
+!tools/generator/pom.xml
 !template-platform/
 !template-app/
 !docker/HealthProbe.java

@@ -21,9 +21,10 @@ Java 25、Spring Boot 4.1.2、Maven 多模块（`template-platform`、`template-
 | CI 门禁（覆盖率行 ≥80%、分支 ≥70%，测试数量下限）                | `make test-ci`                            |
 | E2E（构建镜像，compose 起完整服务栈后黑盒测试）                  | `make e2e`                                |
 | 迁移校验                                           | `make migrations`                         |
+| 生成模块骨架（按 `todos` 的形态）                          | `make module NAME=demo`                   |
 | 本地 CI                                          | `make ci`                                 |
 
-`make check` = spotless:check + 编译 + Checkstyle + 单元测试 + ArchUnit，是 pre-push 钩子。宣称改动完成之前，`make check`、`make it`、`make openapi-check` 必须通过；涉及部署形态的改动再跑 `make e2e` 与 `make docker-build`。`make module`（模块生成器）在 B5 重写前不可用。
+`make check` = spotless:check + 编译 + Checkstyle + 单元测试 + ArchUnit，是 pre-push 钩子。宣称改动完成之前，`make check`、`make it`、`make openapi-check` 必须通过；涉及部署形态的改动再跑 `make e2e` 与 `make docker-build`。`make module NAME=demo` 生成包 `demos`（实体 `Demo`、表 `demos`、权限码 `demo:read` / `demo:write`、common 迁移与集成测试），生成后执行 `make openapi`；生成器模板由 `todos` 导出，`ModuleGeneratorTest` 校验两者一致，改 `todos` 时同步改模板。
 
 `cp .env.example .env` 后可直接 `make infra`、`make migrate`、`make seed`、`make dev`；`.env.example` 的 `AUTH_SIGNING_KEY` 只用于本地开发，生产要求见 `docs/deploy.md`。测试 JVM 排除应用环境变量（根 `pom.xml` 的 `test.excluded-environment-variables`），`.env` 不影响测试。
 
@@ -42,7 +43,8 @@ Java 25、Spring Boot 4.1.2、Maven 多模块（`template-platform`、`template-
 | `template-app`      | 按功能分包：`auth`、`users`、`sessions`、`rbac`、`verification`、`files`、`audit`、`jobs`、`mail`、`kv`、`jdbc`、`integrations`、`cli`（`AppRole`：api / worker / migrate / seed，`Seeder`）                                               |
 
 - 每个功能包内：`web/`（controller、请求 / 响应 DTO）→ 包根（service、领域 record、事件）→ `persistence/`（Spring Data JDBC 实体与仓库、`JdbcClient` 查询）。
-- `web` 不访问 `persistence`；service 不依赖 `web`、Servlet、分页 / 游标等 web 类型；功能包之间无环；`files`、`audit` 不依赖身份模块（auth、users、sessions、rbac）；实体用 `@Table` 写明复数表名（ArchUnit）。
+- 每个功能包在 `persistence/` 下声明自己的 `@EnableJdbcRepositories`（`*Repositories`），身份模块（auth、users、sessions、rbac）的 bean 与仓库只在签发角色装配。
+- `web` 不访问 `persistence`；service 不依赖 `web`、Servlet、分页 / 游标等 web 类型；功能包之间无环；`files`、`audit`、`todos` 不依赖身份模块；实体用 `@Table` 写明复数表名（ArchUnit）。
 - 每个 handler 有 `@Operation(operationId)`（全局唯一）；公开接口标 `@PermitAll`，可选登录再加 `@OptionalAuthentication`，其余标 `@PreAuthorize`（权限码与 `PermissionRegistry` 一致）；需要近期登录加 `@RequireRecentLogin`。
 - 请求 DTO 用 Bean Validation 注解；校验错误按约定 §2.3 映射。
 - 配置只通过 `@ConfigurationProperties` record 读取，`application.yml` 只写 `${ENV:default}`，不分 profile 文件。

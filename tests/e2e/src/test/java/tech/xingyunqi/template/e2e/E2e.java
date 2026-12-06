@@ -92,6 +92,10 @@ final class E2e {
         return send(method, path, headers, "application/json", JSON.writeValueAsBytes(body));
     }
 
+    Response delete(String path, Map<String, String> headers) {
+        return send("DELETE", path, headers, null, null);
+    }
+
     Response post(String path, Map<String, String> headers) {
         return send("POST", path, headers, null, null);
     }

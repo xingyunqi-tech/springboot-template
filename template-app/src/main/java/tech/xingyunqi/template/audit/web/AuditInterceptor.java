@@ -11,12 +11,13 @@ import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.HandlerMapping;
 import tech.xingyunqi.template.audit.AuditService;
 import tech.xingyunqi.template.audit.Audited;
+import tech.xingyunqi.template.platform.idempotency.IdempotencyInterceptor;
 import tech.xingyunqi.template.platform.ratelimit.ClientIps;
 import tech.xingyunqi.template.platform.security.AuthenticatedUser;
 import tech.xingyunqi.template.platform.security.CurrentUser;
 import tech.xingyunqi.template.platform.web.RequestIds;
 
-/** {@link Audited} handler 成功响应后写审计日志。 */
+/** {@link Audited} handler 成功响应后写审计日志；幂等重放的响应不写。 */
 class AuditInterceptor implements HandlerInterceptor {
 
     private static final Logger LOG = LoggerFactory.getLogger(AuditInterceptor.class);
@@ -32,7 +33,10 @@ class AuditInterceptor implements HandlerInterceptor {
     @Override
     public void afterCompletion(
             HttpServletRequest request, HttpServletResponse response, Object handler, @Nullable Exception error) {
-        if (!(handler instanceof HandlerMethod method) || error != null || response.getStatus() >= 300) {
+        if (!(handler instanceof HandlerMethod method)
+                || error != null
+                || response.getStatus() >= 300
+                || request.getAttribute(IdempotencyInterceptor.REPLAYED) != null) {
             return;
         }
         Audited audited = method.getMethodAnnotation(Audited.class);

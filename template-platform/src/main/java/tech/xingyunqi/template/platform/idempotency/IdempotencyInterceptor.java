@@ -46,6 +46,9 @@ public final class IdempotencyInterceptor implements HandlerInterceptor {
     public static final int MAX_KEY_LENGTH = 255;
     public static final int ORDER = Ordered.LOWEST_PRECEDENCE;
 
+    /** 重放响应时设置的请求属性，值为 {@link Boolean#TRUE}。 */
+    public static final String REPLAYED = IdempotencyInterceptor.class.getName() + ".replayed";
+
     private static final String SCOPE = IdempotencyInterceptor.class.getName() + ".scope";
     private static final String REQUEST_ID = "requestId";
 
@@ -112,6 +115,7 @@ public final class IdempotencyInterceptor implements HandlerInterceptor {
         if (record.isPending()) {
             throw new AppException(ErrorCode.IDEMPOTENCY_IN_PROGRESS);
         }
+        request.setAttribute(REPLAYED, Boolean.TRUE);
         response.setStatus(record.status());
         if (record.contentType() != null) {
             response.setContentType(record.contentType());

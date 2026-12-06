@@ -223,7 +223,15 @@ class VerifierRoleIT {
                                 + " AND tablename NOT LIKE 'jobrunr%'",
                         String.class);
         assertThat(tables)
-                .containsExactlyInAnyOrder("tenant.audit_logs", "tenant.files", "tenant.flyway_schema_history");
+                .allMatch(table -> table.startsWith(SCHEMA + "."))
+                .contains("tenant.audit_logs", "tenant.files", "tenant.flyway_schema_history", "tenant.todos")
+                .doesNotContain(
+                        "tenant.users",
+                        "tenant.user_roles",
+                        "tenant.user_identities",
+                        "tenant.sessions",
+                        "tenant.refresh_tokens",
+                        "tenant.one_time_tokens");
     }
 
     @Test
@@ -237,6 +245,16 @@ class VerifierRoleIT {
                         .value())
                 .isEqualTo(200);
 
+        ResponseEntity<String> todo = http.post()
+                .uri("/api/v1/todos")
+                .contentType(MediaType.APPLICATION_JSON)
+                .headers(headers -> headers.setBearerAuth(account.accessToken()))
+                .body("{\"title\":\"verifier todo\"}")
+                .retrieve()
+                .toEntity(String.class);
+        assertThat(todo.getStatusCode().value()).isEqualTo(201);
+        String todoId = body(todo).path("data").path("id").asString();
+
         boolean handled = verifier.getBean(UserDeletedHandler.class)
                 .handle("{\"specversion\":\"1.0\",\"id\":\"" + UUID.randomUUID()
                         + "\",\"source\":\"urn:service:auth\",\"type\":\"user.deleted\","
@@ -244,6 +262,10 @@ class VerifierRoleIT {
 
         assertThat(handled).isTrue();
         assertThat(get("/api/v1/files/" + fileId, account.accessToken())
+                        .getStatusCode()
+                        .value())
+                .isEqualTo(404);
+        assertThat(get("/api/v1/todos/" + todoId, account.accessToken())
                         .getStatusCode()
                         .value())
                 .isEqualTo(404);

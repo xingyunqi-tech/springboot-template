@@ -1,39 +1,24 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
-
     <parent>
         <groupId>tech.xingyunqi.template</groupId>
         <artifactId>springboot-template</artifactId>
         <version>${revision}</version>
         <relativePath>../../pom.xml</relativePath>
     </parent>
-
     <artifactId>generator</artifactId>
     <description>模块代码生成器</description>
-
     <properties>
         <modulegen.skip>true</modulegen.skip>
-        <modulegen.step>scope</modulegen.step>
         <modulegen.name/>
-        <modulegen.tag/>
     </properties>
-
     <dependencies>
-        <dependency>
-            <groupId>tech.xingyunqi.template</groupId>
-            <artifactId>template-contract</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>tools.jackson.core</groupId>
-            <artifactId>jackson-databind</artifactId>
-        </dependency>
         <dependency>
             <groupId>org.freemarker</groupId>
             <artifactId>freemarker</artifactId>
         </dependency>
     </dependencies>
-
     <build>
         <plugins>
             <plugin>
@@ -52,9 +37,8 @@
                             <classpathScope>compile</classpathScope>
                             <arguments>
                                 <argument>${root.dir}</argument>
-                                <argument>${modulegen.step}</argument>
                                 <argument>${modulegen.name}</argument>
-                                <argument>${modulegen.tag}</argument>
+                                <argument>${project.build.directory}/modulegen-files.txt</argument>
                             </arguments>
                         </configuration>
                     </execution>

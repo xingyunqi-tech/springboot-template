@@ -82,8 +82,10 @@ e2e-down: ## 停止 ci 组合并删除卷
 	$(E2E_COMPOSE) down -v --remove-orphans
 
 .PHONY: module
-module: ## 生成模块骨架（tools/generator 不在 reactor 内，待 B5 重写后恢复）
-	@echo "tools/generator is not part of the build until it is rewritten (TEMPLATE_PLAN.md B5)" >&2; exit 1
+module: ## 按 todos 的形态生成模块（NAME=demo：包 demos、实体 Demo、表 demos、权限码 demo:*、迁移与集成测试）
+	@test -n "$(NAME)" || { echo "usage: make module NAME=demo" >&2; exit 2; }
+	$(MVNW) -q -pl tools/generator process-classes -Dmodulegen.skip=false '-Dmodulegen.name=$(NAME)'
+	$(MVNW) -q -pl template-app spotless:apply "-DspotlessFiles=$$(cat tools/generator/target/modulegen-files.txt)"
 
 .PHONY: infra
 infra: ## 启动本地 Postgres / Redis / Mailpit（docker compose）
