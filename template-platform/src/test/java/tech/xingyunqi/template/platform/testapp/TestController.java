@@ -8,6 +8,8 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -53,7 +55,9 @@ public class TestController {
     public record CreateRequest(
             @NotBlank @CodePointLength(max = 5) String name,
             @Nullable @Email String email,
-            @NotNull @Size(min = 1, max = 2) List<@Valid Item> items) {}
+            @NotNull @Size(min = 1, max = 2) List<@Valid Item> items,
+            @Nullable LocalDate day,
+            @Nullable Instant at) {}
 
     @PermitAll
     @GetMapping("/ping")

@@ -82,6 +82,8 @@ class ${Entity}IT {
                 .isEqualTo("title:required");
         assertThat(error(api.post("/api/v1/${plural}", Map.of("title", "x".repeat(201)), token)))
                 .isEqualTo("title:maxLength");
+        assertThat(error(api.post("/api/v1/${plural}", Map.of("title", "ok", "dueDate", "2026-13-01"), token)))
+                .isEqualTo("dueDate:format");
         String id = api.data(api.post("/api/v1/${plural}", Map.of("title", "ok"), token))
                 .path("id")
                 .asString();

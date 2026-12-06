@@ -1,7 +1,9 @@
 package tech.xingyunqi.template.platform.json;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
+import java.time.LocalDate;
 import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.MapperFeature;
@@ -25,6 +27,8 @@ public final class PlatformJsonCustomizer implements JsonMapperBuilderCustomizer
                 .addSerializer(Instant.class, new Instants.Serializer())
                 .addDeserializer(Instant.class, new Instants.Deserializer());
         return builder.addModule(time)
+                .withConfigOverride(
+                        LocalDate.class, override -> override.setFormat(JsonFormat.Value.forLeniency(false)))
                 .changeDefaultPropertyInclusion(inclusion ->
                         JsonInclude.Value.construct(JsonInclude.Include.ALWAYS, JsonInclude.Include.ALWAYS))
                 .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)

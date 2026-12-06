@@ -74,6 +74,58 @@ class WebBehaviourTest extends PlatformWebTest {
     }
 
     @Test
+    void reportsUnparsableDateStringsAsFormat() {
+        String valid = "{\"name\":\"a\",\"items\":[{\"qty\":1}],";
+        assertThat(post("/api/v1/test/validate", valid + "\"day\":\"2026-13-01\"}"))
+                .hasStatus(422)
+                .bodyJson()
+                .extractingPath("$.data.errors[0]")
+                .isEqualTo(Map.of(
+                        "field", "day", "rule", "format", "params", Map.of("format", "date"), "message", "格式不正确"));
+        assertThat(post("/api/v1/test/validate", valid + "\"at\":\"2026-11-17\"}"))
+                .hasStatus(422)
+                .bodyJson()
+                .extractingPath("$.data.errors[0]")
+                .isEqualTo(Map.of(
+                        "field", "at", "rule", "format", "params", Map.of("format", "date-time"), "message", "格式不正确"));
+        for (String day : List.of("2026-02-30", "17/11/2026", "", "2026-11-17T10:30:00Z", "2026-11-17T00:00:00")) {
+            assertThat(post("/api/v1/test/validate", valid + "\"day\":\"" + day + "\"}"))
+                    .hasStatus(422)
+                    .bodyJson()
+                    .extractingPath("$.data.errors[0].rule")
+                    .isEqualTo("format");
+        }
+        for (String at : List.of(
+                "2026-11-17T16:00:00",
+                "2026-11-17T16:00Z",
+                "2026-11-17T16:00:00+08",
+                "2026-11-17 16:00:00Z",
+                "2026-11-17t16:00:00z",
+                "2026-11-17T25:00:00Z")) {
+            assertThat(post("/api/v1/test/validate", valid + "\"at\":\"" + at + "\"}"))
+                    .hasStatus(422)
+                    .bodyJson()
+                    .extractingPath("$.data.errors[0].rule")
+                    .isEqualTo("format");
+        }
+        assertThat(post("/api/v1/test/validate", valid + "\"day\":1700000000}"))
+                .hasStatus(422)
+                .bodyJson()
+                .extractingPath("$.data.errors[0].rule")
+                .isEqualTo("type");
+        assertThat(post("/api/v1/test/validate", valid + "\"day\":true}"))
+                .hasStatus(422)
+                .bodyJson()
+                .extractingPath("$.data.errors[0].rule")
+                .isEqualTo("type");
+        assertThat(post("/api/v1/test/validate", valid + "\"at\":1700000000}"))
+                .hasStatus(422)
+                .bodyJson()
+                .extractingPath("$.data.errors[0].rule")
+                .isEqualTo("type");
+    }
+
+    @Test
     void prefixesQueryAndPathParameterErrors() {
         assertThat(mvc.get().uri("/api/v1/test/items/abc?size=1"))
                 .hasStatus(422)

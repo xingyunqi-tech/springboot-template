@@ -2,8 +2,13 @@ package tech.xingyunqi.template.platform.web;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolation;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -51,6 +56,12 @@ import tools.jackson.databind.exc.MismatchedInputException;
 /** 约定 §2.2–§2.4 的异常到错误响应映射；401 / 403 交给 Spring Security 的入口与拒绝处理器。 */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private static final Map<Class<?>, String> TEMPORAL_FORMATS = Map.of(
+            LocalDate.class, "date",
+            Instant.class, "date-time",
+            OffsetDateTime.class, "date-time",
+            ZonedDateTime.class, "date-time");
 
     private static final Logger LOG = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
@@ -114,10 +125,7 @@ public class GlobalExceptionHandler {
         }
         MismatchedInputException mismatch = causedBy(error, MismatchedInputException.class);
         if (mismatch != null) {
-            Class<?> target = mismatch.getTargetType();
-            String rule =
-                    mismatch instanceof InvalidFormatException && target != null && target.isEnum() ? "enum" : "type";
-            return validation(request, List.of(FieldViolation.of(jsonPath(mismatch), rule)));
+            return validation(request, List.of(mismatchViolation(jsonPath(mismatch), mismatch)));
         }
         return errors.entity(request, ErrorCode.MALFORMED_JSON, null, new HttpHeaders());
     }
@@ -183,6 +191,20 @@ public class GlobalExceptionHandler {
 
     private ResponseEntity<ApiErrorBody> validation(HttpServletRequest request, List<FieldViolation> violations) {
         return errors.entity(request, new ValidationException(violations));
+    }
+
+    static FieldViolation mismatchViolation(String field, MismatchedInputException mismatch) {
+        Class<?> target = mismatch.getTargetType();
+        if (mismatch instanceof InvalidFormatException invalid && target != null) {
+            if (target.isEnum()) {
+                return FieldViolation.of(field, "enum");
+            }
+            String format = TEMPORAL_FORMATS.get(target);
+            if (format != null && invalid.getValue() instanceof String) {
+                return new FieldViolation(field, "format", Map.of("format", format));
+            }
+        }
+        return FieldViolation.of(field, "type");
     }
 
     static FieldViolation fieldViolation(String prefix, FieldError field) {
